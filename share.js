@@ -86,7 +86,6 @@ async function fetchFace(u){
 const flipping=()=>$('#share [name=look]:checked').value=='card';
 // What a finished file is called, by its type.
 const KIND={'video/mp4':['video','mp4'],'image/gif':['GIF','gif'],'image/png':['image','png']};
-const kind=()=>{const k=KIND[made.type][0];return k[0].toUpperCase()+k.slice(1)};
 const wrapFile=(blob,size)=>new File([blob],`${anon()?'year-in-commits':W.login}-${W.year}-${size}.${KIND[blob.type][1]}`,{type:blob.type});
 let gif=null; // makes the GIF when asked, once the video is ready
 async function make(){
@@ -123,15 +122,6 @@ function save(file=made){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
 }
-const canSend=()=>phone&&navigator.canShare&&navigator.canShare({files:[made]});
-// Neither app lets a website hand it an image, but a phone's own share sheet can.
-async function send(app,fallback){
-  if(!canSend())return fallback();
-  note(`Choose ${app} in the list your phone shows.`);
-  try{await navigator.share({files:[made]});note('')}
-  catch(e){if(e.name=='AbortError')note('');else fallback()}
-}
-const visit=u=>window.open(u,'_blank','noopener');
 $('#gif').onclick=async()=>{
   const job=gif,b=$('#gif');if(!job||b.disabled)return;
   b.disabled=true;note('');let file=null;
@@ -141,13 +131,7 @@ $('#gif').onclick=async()=>{
   if(!file)return box.open&&note('The GIF couldn’t be made in this browser. The video still works.');
   save(file);note(phone?'GIF saved. Look for it in your files or downloads.':'GIF saved to your downloads.');
 };
-$('#save').onclick=()=>{save();note(phone&&made.type=='video/mp4'&&canSend()?'Saved to your files or downloads. If it isn’t in your photos, tap Instagram and choose Save Video in the list.':phone&&flipping()?'Saved. Look for it in your files or downloads.':phone?'Saved. If it isn’t in your photos, press and hold the picture above and save it from there.':'Saved to your downloads.')};
-$('#insta').onclick=()=>send('Instagram',()=>{save();visit('https://www.instagram.com/');note(kind()+' saved. In Instagram, choose Create and add it.')});
-$('#threads').onclick=()=>send('Threads',()=>{save();
-  // A signed-in wrap can't be opened by link, so point to the start page instead.
-  const post={text:`${W.year} in ${plural(W.commits.length,'commit')}`};
-  if(window.SITE!=='')if(!anon())post.url=W.mine?here():here()+location.hash;else if(!named())post.url=here();
-  visit('https://www.threads.com/intent/post?'+new URLSearchParams(post));note(kind()+' saved. Add it to the post that just opened in Threads.')});
+$('#save').onclick=()=>{save();note(phone&&made.type=='video/mp4'?'Saved to your files or downloads. If it isn’t in your photos, open it there, tap Share and choose Save Video.':phone&&flipping()?'Saved. Look for it in your files or downloads.':phone?'Saved. If it isn’t in your photos, press and hold the picture above and save it from there.':'Saved to your downloads.')};
 $$('#share input').forEach(i=>i.onchange=()=>{note('');make()});
 $('#shut').onclick=()=>box.close();
 box.onclick=e=>{if(e.target==box)box.close()};
