@@ -3,9 +3,8 @@
 const SIZES={story:[1080,1920],post:[1080,1350],square:[1080,1080],wide:[1920,1080]};
 const box=$('#share'),phone=matchMedia('(hover:none) and (pointer:coarse)').matches;
 let made=null,turn=0; // the finished image, and which request it belongs to
-// Hiding the account also drops this site's address when that address contains the same name.
+// Hiding the account never drops this site’s address: it is the branding.
 const anon=()=>$('#anon').checked,site=()=>window.SITE??location.host+location.pathname.replace(/\/(index\.html)?$/,'');
-const named=()=>site().toLowerCase().includes(W.login.toLowerCase());
 const note=t=>{$('#shared').textContent=t};
 
 function lines(){
@@ -38,7 +37,7 @@ function paint(size){
   const jan=Date.UTC(W.year,0,1)/dayMs,days=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay(),weeks=Math.ceil((off+days)/7);
   // On tall images the year is split in two, so that each day stays big enough to see on a phone.
   const per=wide?weeks:27,q=iw/per,label=wide?34:size=='square'?38:44,bands=Math.ceil(weeks/per),bandGap=size=='square'?22:34,gridH=bands*(label+q*7)+(bands-1)*bandGap;
-  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,who=anon()?'':'github.com/'+W.login,from=anon()&&named()?'':site(),foot=who||from?30:0,area=bottom-top;
+  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,who=anon()?'':'github.com/'+W.login,from=site(),foot=who||from?30:0,area=bottom-top;
   const min=34,columns=wide?2:1,said=lines(),room=Math.floor((area-titleH-gridH-foot-min*3)/row),tell=said.slice(0,Math.max(2,Math.min(5,room*columns)));
   const deep=Math.ceil(tell.length/columns),listH=deep*row,gap=(area-titleH-gridH-listH-foot)/3;
 
