@@ -59,24 +59,27 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-alig
 [hidden]{display:none!important}
 .start{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:48px 0;max-width:none}
 .start h1{max-width:9em}
-form{font-weight:900;font-size:clamp(1.5rem,4.6vw,3.2rem);line-height:1.2;letter-spacing:-.03em;margin:0 0 28px}
+form{font-weight:900;font-size:clamp(1.5rem,4.6vw,3.2rem);line-height:1.2;letter-spacing:-.03em;margin:0 0 32px}
 .line{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px}
 .line label{color:var(--soft)}
 input,select{font:inherit;letter-spacing:inherit;color:var(--ink);background:none;border:0;border-bottom:4px solid var(--ink);border-radius:0;padding:4px 0 0;margin:0}
 input{width:min(9.5em,100%);min-width:0}input::placeholder{color:var(--soft);opacity:.6}
 select option{color:#14204a;background:#fff;font-size:1rem}
-form button{margin-top:32px;letter-spacing:0;font-size:1.15rem;background:var(--ink);color:var(--ground)}
+.go{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px;margin:0 0 24px}
+.go>button{font-size:1.15rem;background:var(--ink);color:var(--ground)}
 #status{min-height:3.2em;font-size:1.1rem;color:var(--ink);max-width:36em}
 #bar{height:8px;border-radius:4px;background:var(--rule);max-width:560px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--l0)}
-#account{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin:0 0 20px}#account p{margin:0}#account a{color:var(--ink);font-weight:600}
-.gh{position:relative}.gh button{display:block;padding:0;border:0;border-radius:50%;width:48px;height:48px}.gh svg{display:block;width:100%;height:100%;fill:currentColor}
+#account{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}#account p{margin:0}#account a{color:var(--ink);font-weight:600}
+.gh{position:relative}.gh button{display:block;padding:0;border:0;border-radius:50%;width:32px;height:32px}.gh svg{display:block;width:100%;height:100%;fill:currentColor}
 .callout{position:absolute;z-index:2;left:calc(100% + 16px);top:50%;transform:translateY(-50%);width:max-content;max-width:min(400px,calc(100vw - 112px));background:var(--plate);color:var(--plate-ink);border-radius:8px;padding:12px 16px 10px;font-size:1rem;line-height:1.35;visibility:hidden}
 .callout strong,.callout span{display:block}
 .callout::before{content:"";position:absolute;right:100%;top:50%;margin-top:-8px;border:8px solid transparent;border-right-color:var(--plate);border-left:0}
 .callout::after{content:"";position:absolute;right:100%;top:0;bottom:0;width:16px}
 .gh:hover .callout,.gh button:focus-visible+.callout{visibility:visible}.gh.shut .callout{visibility:hidden!important}
-/* Touch screens can't hover, so the message simply sits beside the icon. */
-@media(hover:none){.gh{display:flex;align-items:center;gap:16px}.gh button{flex:none}.callout{position:static;transform:none;visibility:visible!important;background:none;color:inherit;padding:0;max-width:22em;width:auto}.callout::before,.callout::after{display:none}}
+/* Too narrow to open sideways: drop it under the row. */
+@media(max-width:760px){.gh{position:static}.callout{left:0;top:calc(100% + 10px);transform:none;max-width:min(400px,100%)}.callout::before{display:none}.callout::after{right:0;left:0;top:-10px;bottom:auto;width:auto;height:10px}}
+/* Touch screens can't hover, so the message sits under the row. */
+@media(hover:none){#account:has(.gh),.gh{display:contents}.callout{position:static;transform:none;visibility:visible!important;background:none;color:inherit;padding:0;flex:1 0 100%;max-width:none}.callout::before,.callout::after{display:none}}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .beat h2,.msgs span,.share span{overflow-wrap:anywhere}
 </style>
@@ -88,9 +91,8 @@ form button{margin-top:32px;letter-spacing:0;font-size:1.15rem;background:var(--
 <form id="form">
 <div class="line"><label for="user">github.com/</label><input id="user" placeholder="username" required maxlength="39" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
 <div class="line"><label for="year">in</label><select id="year"></select></div>
-<button>Make the wrap</button>
 </form>
-<div id="account" hidden></div>
+<div class="go"><button form="form">Make the wrap</button><div id="account" hidden></div></div>
 <div id="bar" hidden><i></i></div>
 <p id="status" role="status">Works for anyone’s public commits, read straight from GitHub. Most accounts take a few seconds, very busy ones a few minutes.</p>
 </section>
