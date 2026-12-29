@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://year-in-commits-signin.fahmifashaa.workers.dev; base-uri 'none'; form-action 'none'">
 <meta name="description" content="See a year of anyone’s public GitHub commits, one dot per commit.">
 <title>A year in commits</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -66,6 +68,7 @@ select option{color:#14204a;background:#fff;font-size:1rem}
 form button{margin-top:32px;letter-spacing:0;font-size:1.15rem;background:var(--ink);color:var(--ground)}
 #status{min-height:3.2em;font-size:1.1rem;color:var(--ink);max-width:36em}
 #bar{height:8px;border-radius:4px;background:var(--rule);max-width:560px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--l0)}
+#account{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin:0 0 20px}#account p{margin:0}#account a{color:var(--ink);font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .beat h2,.msgs span,.share span{overflow-wrap:anywhere}
 </style>
@@ -79,8 +82,9 @@ form button{margin-top:32px;letter-spacing:0;font-size:1.15rem;background:var(--
 <div class="line"><label for="year">in</label><select id="year"></select></div>
 <button>Make the wrap</button>
 </form>
+<div id="account" hidden></div>
 <div id="bar" hidden><i></i></div>
-<p id="status" role="status">Reads public commits straight from GitHub. No sign-in needed, and private repos are never included. Most accounts take a few seconds, very busy ones a few minutes.</p>
+<p id="status" role="status">Works for anyone’s public commits, read straight from GitHub. Most accounts take a few seconds, very busy ones a few minutes.</p>
 </section>
 <div id="wrap" hidden>
 <header><h1 id="title" tabindex="-1"></h1><p id="intro"></p><ul class="key"><li><i></i>Commit</li><li><i class="m"></i>Merge</li></ul></header>
@@ -89,6 +93,8 @@ form button{margin-top:32px;letter-spacing:0;font-size:1.15rem;background:var(--
 </div>
 </div>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="wrap.js"></script>
+<script src="config.js"></script>
+<script src="signin.js" defer></script>
+<script src="wrap.js" defer></script>
 </body>
 </html>

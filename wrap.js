@@ -1,5 +1,6 @@
 'use strict';
-const API='https://api.github.com',EASY=1000,MAX=3000,PAGE=100;
+const API=(window.SIGNIN&&window.SIGNIN.api)||'https://api.github.com',EASY=1000,MAX=3000,PAGE=100;
+const CLAUDE=/^co-authored-by:\s*claude\b/im;
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const MONTH='January February March April May June July August September October November December'.split(' ');
@@ -48,7 +49,7 @@ async function get(path,signal,say){
 function tidy(item){
   const d=item.commit.author.date;
   return{sha:item.sha,at:d,t:Date.parse(d.slice(0,19)+'Z'),repo:item.repository.full_name,rid:item.repository.id,merge:item.parents.length>1,
-    msg:item.commit.message.split('\n')[0].slice(0,140),claude:/^co-authored-by:\s*claude\b/im.test(item.commit.message)};
+    msg:item.commit.message.split('\n')[0].slice(0,140),claude:CLAUDE.test(item.commit.message)};
 }
 async function read(user,year,signal,progress){
   let who;
@@ -111,8 +112,8 @@ function study({login,year,commits:c}){
 function beats(w,s){
   const c=w.commits,n=c.length,out=[],idx=d=>c.findIndex(x=>dayOf(x)>=d);
   const add=(at,title,lines,o={})=>out.push({at,title,lines,...o}),f=c[0],l=c[n-1];
-  add(0,`${DAY[D(f.t).getUTCDay()]} ${dm(f.t)}, ${hm(f.t)}`,[`The year’s first public commit, to ${s.short(f.repo)}: “${f.msg}”`]);
-  if(s.gap.n>=7)add(Math.max(0,idx(s.gap.to+1)-1),`${s.gap.n} days of nothing`,[`No public commits from ${dm(s.gap.from*dayMs)} to ${dm(s.gap.to*dayMs)}. That was the longest break.`]);
+  add(0,`${DAY[D(f.t).getUTCDay()]} ${dm(f.t)}, ${hm(f.t)}`,[`The year’s first ${w.mine?'':'public '}commit, to ${s.short(f.repo)}: “${f.msg}”`]);
+  if(s.gap.n>=7)add(Math.max(0,idx(s.gap.to+1)-1),`${s.gap.n} days of nothing`,[`No ${w.mine?'':'public '}commits from ${dm(s.gap.from*dayMs)} to ${dm(s.gap.to*dayMs)}. That was the longest break.`]);
   if(s.phrases.length)add(c.findIndex(x=>x.msg.trim().toLowerCase()==s.phrases[0][0]),'Said it before',['The commit messages that came up most.'],{phrases:s.phrases});
   const mm=s.months.indexOf(Math.max(...s.months)),mn=s.months[mm];
   if(n>=50&&s.months.filter(Boolean).length>2)add(c.findIndex(x=>D(x.t).getUTCMonth()==mm),`${MONTH[mm]} was the busy one`,[`${plural(mn,'commit')}, or ${Math.round(mn/n*100)}% of the year in one month.`]);
@@ -135,8 +136,8 @@ function show(w){
   W=w;S=study(w);const n=w.commits.length;
   $('#start').hidden=true;$('#wrap').hidden=false;
   document.title=`${w.login}: ${w.year} in ${plural(n,'commit')}`;$('#title').textContent=`${w.year} in ${plural(n,'commit')}`;
-  $('#intro').textContent=`Every dot below is a public commit by ${w.login}${w.own?' to their own repos':''}, in the order it was made. The busier the month, the longer it takes to scroll past.`;
-  $('#note').textContent=`Counts cover public commits GitHub credits to ${w.login} on each repo’s default branch, merges included. A commit found in several repos counts once, for the oldest one.${w.own?' There were too many results to read them all, so this covers only repos they own.':''} Times are as recorded in each commit.`+(w.partial?' GitHub returned an incomplete list this time, so some commits may be missing.':'');
+  $('#intro').textContent=`Every dot below is a ${w.mine?'':'public '}commit by ${w.login}${w.own?' to their own repos':''}, in the order it was made. The busier the month, the longer it takes to scroll past.`;
+  $('#note').textContent=w.mine?`Counts cover your commits on each repo’s default branch, merges included, in public repos and the private ones you chose. Times are in your current time zone. This wrap exists only in this tab: reloading or sharing the address shows public commits only.${w.partial?' Some repos couldn’t be read, so some commits may be missing.':''}`:`Counts cover public commits GitHub credits to ${w.login} on each repo’s default branch, merges included. A commit found in several repos counts once, for the oldest one.${w.own?' There were too many results to read them all, so this covers only repos they own.':''} Times are as recorded in each commit.`+(w.partial?' GitHub returned an incomplete list this time, so some commits may be missing.':'');
   const main=$('#line');main.replaceChildren();
   graph=el(main,'svg',{id:'graph',role:'img','aria-label':`${plural(n,'commit')} in order, one lane per repository. Monthly totals are in the table at the end of the page.`});
   graph.addEventListener('pointermove',point);graph.addEventListener('pointerleave',hideTip);
@@ -145,7 +146,7 @@ function show(w){
     if(b.phrases){const u=h(s,'ul',null,'msgs');b.phrases.forEach(([m,k])=>{const li=h(u,'li');h(li,'span',cut(m,70));h(li,'b',`${k} times`)})}
     if(b.hours)drawHours(s);
     if(b.share)h(s,'div',null,'share');
-    if(b.end){const a=h(s,'div',null,'acts'),k=h(a,'button','Copy link'),m=h(a,'button','Make another');
+    if(b.end){const a=h(s,'div',null,'acts'),k=w.mine?{}:h(a,'button','Copy link'),m=h(a,'button','Make another');
       k.onclick=async()=>{try{await navigator.clipboard.writeText(location.href);k.textContent='Link copied'}catch{k.textContent='Copy it from the address bar'}};
       m.onclick=()=>{location.hash=''}}
   }
@@ -209,10 +210,12 @@ async function route(){
   const user=m[1],year=+m[2];$('#user').value=user;$('#year').value=year;
   if($('#year').value!=year){$('#year').value=years[0];$('#status').textContent=`Pick a year from ${years.at(-1)} to ${years[0]}.`;return}
   const key=`wrap:${user.toLowerCase()}/${year}`;
-  try{const hit=JSON.parse(sessionStorage.getItem(key));if(hit&&Date.now()-hit.saved<36e5)return show(hit.w)}catch{}
+  const mineToo=!!session&&session.login.toLowerCase()==user.toLowerCase();
+  if(!mineToo)try{const hit=JSON.parse(sessionStorage.getItem(key));if(hit&&Date.now()-hit.saved<36e5)return show(hit.w)}catch{}
   const mine=job=new AbortController();progress(0,0);
-  try{const w=await read(user,year,mine.signal,progress);if(job!=mine)return;
-    try{sessionStorage.setItem(key,JSON.stringify({saved:Date.now(),w}))}catch{}
+  const say=(t,part)=>{if(job!=mine)return;$('#status').textContent=t;$('#bar').hidden=part==null;$('#bar').firstChild.style.width=(part||0)*100+'%'};
+  try{const w=mineToo?await readMine(year,mine.signal,say):await read(user,year,mine.signal,progress);if(job!=mine)return;
+    if(!mineToo)try{sessionStorage.setItem(key,JSON.stringify({saved:Date.now(),w}))}catch{}
     show(w)}
   catch(e){if(e.name=='AbortError'||job!=mine)return;$('#bar').hidden=true;$('#status').setAttribute('aria-live','polite');
     $('#status').textContent=e instanceof Shown?e.message:'Something broke while drawing this wrap. Try again, or try another year.';if(!(e instanceof Shown))console.error(e);$('#user').focus()}
@@ -225,4 +228,5 @@ $('#form').addEventListener('submit',e=>{e.preventDefault();
 addEventListener('hashchange',route);addEventListener('scroll',place,{passive:true});
 addEventListener('resize',()=>{if(W&&!$('#wrap').hidden&&innerWidth!=width){width=innerWidth;layout()}});
 document.fonts.ready.then(()=>{if(W&&!$('#wrap').hidden)layout()});
-route();
+account();
+route().then(finishSignIn);
