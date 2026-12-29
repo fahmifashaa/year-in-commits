@@ -284,7 +284,7 @@ function progress(done,total,wait){const s=$('#status'),bar=$('#bar');bar.hidden
   s.textContent=wait?`${base} GitHub asked for a pause, so it continues in ${wait} s.`:left>=1?`${base} At least ${plural(left,'minute')} left, because GitHub limits how fast this can go.`:base}
 async function route(){
   job&&job.abort();job=null;hideTip();
-  let m=null;try{m=decodeURIComponent(location.hash).match(/^#([a-z\d](?:[a-z\d-]{0,38}))\/(\d{4})$/i)}catch{}
+  let m=null;try{m=decodeURIComponent(location.hash).match(/^#([a-z\d](?:[a-z\d_-]{0,38}))\/(\d{4})$/i)}catch{}
   $('#wrap').hidden=true;$('#start').hidden=false;$('#bar').hidden=true;$('#status').textContent=hint;place();document.title='A year in commits';
   if(!m){W=null;return}
   const user=m[1],year=+m[2];$('#user').value=user;$('#year').value=year;
@@ -303,7 +303,7 @@ async function route(){
 const years=[];for(let k=new Date().getFullYear();k>=2008;k--){years.push(k);const o=h($('#year'),'option',k);o.value=k}
 $('#form').addEventListener('submit',e=>{e.preventDefault();
   const u=$('#user').value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i,'').replace(/^@/,'').replace(/\/.*$/,'');
-  if(!/^[a-z\d][a-z\d-]{0,38}$/i.test(u)){$('#status').textContent='GitHub usernames use only letters, numbers and hyphens.';return}
+  if(!/^[a-z\d][a-z\d_-]{0,38}$/i.test(u)){$('#status').textContent='GitHub usernames use only letters, numbers, hyphens and underscores.';return}
   const next=`#${u}/${$('#year').value}`;location.hash==next?route():location.hash=next});
 addEventListener('hashchange',route);addEventListener('scroll',place,{passive:true});
 addEventListener('resize',()=>{if(W&&!$('#wrap').hidden&&innerWidth!=width){width=innerWidth;layout()}});

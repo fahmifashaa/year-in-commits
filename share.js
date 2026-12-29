@@ -4,7 +4,7 @@ const SIZES={story:[1080,1920],post:[1080,1350],square:[1080,1080],wide:[1920,10
 const box=$('#share'),phone=matchMedia('(hover:none) and (pointer:coarse)').matches;
 let made=null,turn=0; // the finished image, and which request it belongs to
 // Hiding the account also drops this site's address when that address contains the same name.
-const anon=()=>$('#anon').checked,site=()=>location.host+location.pathname.replace(/\/(index\.html)?$/,'');
+const anon=()=>$('#anon').checked,site=()=>window.SITE??location.host+location.pathname.replace(/\/(index\.html)?$/,'');
 const named=()=>site().toLowerCase().includes(W.login.toLowerCase());
 const note=t=>{$('#shared').textContent=t};
 
@@ -91,7 +91,7 @@ $('#insta').onclick=()=>send('Instagram',()=>{save();visit('https://www.instagra
 $('#threads').onclick=()=>send('Threads',()=>{save();
   // A signed-in wrap can't be opened by link, so point to the start page instead.
   const post={text:`${W.year} in ${plural(W.commits.length,'commit')}`};
-  if(!anon())post.url=W.mine?here():here()+location.hash;else if(!named())post.url=here();
+  if(window.SITE!=='')if(!anon())post.url=W.mine?here():here()+location.hash;else if(!named())post.url=here();
   visit('https://www.threads.com/intent/post?'+new URLSearchParams(post));note('Image saved. Add it to the post that just opened in Threads.')});
 $$('#share input').forEach(i=>i.onchange=()=>{note('');make()});
 $('#shut').onclick=()=>box.close();
