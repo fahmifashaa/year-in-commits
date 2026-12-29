@@ -3,7 +3,7 @@
 const SIZES={story:[1080,1920],post:[1080,1350],square:[1080,1080],wide:[1920,1080]};
 const box=$('#share'),phone=matchMedia('(hover:none) and (pointer:coarse)').matches;
 let made=null,turn=0; // the finished image, and which request it belongs to
-// Hiding the account never drops this site’s address: it is the branding.
+// Hiding the account also hides the repo count, but never this site’s address: it is the branding.
 const anon=()=>$('#anon').checked,site=()=>window.SITE??location.host+location.pathname.replace(/\/(index\.html)?$/,'');
 const note=t=>{$('#shared').textContent=t};
 
@@ -14,7 +14,7 @@ function lines(){
     s.streak.n>2&&`${s.streak.n} days without a gap`,
     n>=20&&`Busiest at ${clock(hour)}`,
     `${plural(s.days.length,'day')} with a commit`,
-    `${plural(s.big.length,'repo')}${merges?` and ${plural(merges,'merge')}`:''}`,
+    [!anon()&&plural(s.big.length,'repo'),merges&&plural(merges,'merge')].filter(Boolean).join(' and '),
   ].filter(Boolean);
 }
 function paint(size){
@@ -37,7 +37,9 @@ function paint(size){
   const jan=Date.UTC(W.year,0,1)/dayMs,days=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay(),weeks=Math.ceil((off+days)/7);
   // On tall images the year is split in two, so that each day stays big enough to see on a phone.
   const per=wide?weeks:27,q=iw/per,label=wide?34:size=='square'?38:44,bands=Math.ceil(weeks/per),bandGap=size=='square'?22:34,gridH=bands*(label+q*7)+(bands-1)*bandGap;
-  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,who=anon()?'':'github.com/'+W.login,from=site(),foot=who||from?30:0,area=bottom-top;
+  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,who=anon()?'':'github.com/'+W.login,from='Make yours at: '+site(),area=bottom-top;
+  // Both addresses share a line if they fit, and otherwise get one each.
+  font(600,30);const stack=!!who&&x.measureText(who+from).width+60>iw,foot=stack?72:30;
   const min=34,columns=wide?2:1,said=lines(),room=Math.floor((area-titleH-gridH-foot-min*3)/row),tell=said.slice(0,Math.max(2,Math.min(5,room*columns)));
   const deep=Math.ceil(tell.length/columns),listH=deep*row,gap=(area-titleH-gridH-listH-foot)/3;
 
@@ -62,10 +64,9 @@ function paint(size){
   x.strokeStyle=v('l0');x.lineWidth=6;x.globalAlpha=.35;for(let i=0;i<tell.length;i+=deep){x.beginPath();x.moveTo(left(i)+12,mid(i));x.lineTo(left(i)+12,mid(Math.min(i+deep,tell.length)-1));x.stroke()}x.globalAlpha=1;
   tell.forEach((t,i)=>{x.fillStyle=v('l0');x.beginPath();x.arc(left(i)+12,mid(i),12,0,7);x.fill();x.fillStyle=v('ink');const p=fit(t,900,text,iw/columns-60);x.fillText(t,left(i)+50,mid(i)+p*.35)});
 
-  if(foot){
-    font(600,foot);const both=x.measureText(who+from).width+40,fp=Math.min(foot,Math.floor(foot*iw/both));font(600,fp);
-    x.fillStyle=v('ink');x.fillText(who,side,bottom);x.fillStyle=v('soft');if(who)x.textAlign='right';x.fillText(from,who?w-side:side,bottom);
-  }
+  const apart=who&&!stack;
+  if(who){fit(who,600,30,iw);x.fillStyle=v('ink');x.fillText(who,side,stack?bottom-42:bottom)}
+  fit(from,600,30,iw);x.fillStyle=v('soft');if(apart)x.textAlign='right';x.fillText(from,apart?w-side:side,bottom);
   return cv;
 }
 // The profile picture, if there is one and it loads in time. Without it the image simply has no circle.

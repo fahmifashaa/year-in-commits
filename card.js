@@ -6,7 +6,7 @@ const FILL=.78,DEPTH=2.6;             // card width within the frame, and viewin
 const HOLD=1.4,TURN=2.6,LAP=2*(HOLD+TURN); // seconds
 const stage=$('#stage'),card=$('#card'),still=matchMedia('(prefers-reduced-motion:reduce)');
 
-// The back: every commit in order, one dot each, coloured by repo. No names.
+// The back: every commit in order, one dot each, coloured by repo. No names, and one colour when the repo count is hidden.
 function paintBack(size){
   const[w,H]=SIZES[size],cv=document.createElement('canvas'),x=cv.getContext('2d');cv.width=w;cv.height=H;
   const css=getComputedStyle(document.documentElement),v=k=>css.getPropertyValue('--'+k).trim();
@@ -23,10 +23,10 @@ function paintBack(size){
   // The biggest dots that still let every commit fit.
   let cols=1;while(Math.ceil(n/cols)*(iw/cols)>room||iw/cols>96)cols++;
   const q=iw/cols;
-  c.forEach((k,i)=>{const cx=side+(i%cols+.5)*q,cy=top+(Math.floor(i/cols)+.5)*q,f=v('l'+k.lane);x.beginPath();
+  c.forEach((k,i)=>{const cx=side+(i%cols+.5)*q,cy=top+(Math.floor(i/cols)+.5)*q,f=v('l'+(anon()?0:k.lane));x.beginPath();
     if(k.merge&&q>9){x.lineWidth=q*.14;x.strokeStyle=f;x.arc(cx,cy,q*.31,0,7);x.stroke()}else{x.fillStyle=f;x.arc(cx,cy,q*.38,0,7);x.fill()}});
   font(600,30);x.fillStyle=v('soft');
-  x.fillText(S.lanes.length<2?'One dot per commit':S.lanes.at(-1).r?'One dot per commit, one colour per repo':'One dot per commit. Colours are repos, grey is the rest.',side,H-side);
+  x.fillText(S.lanes.length<2||anon()?'One dot per commit':S.lanes.at(-1).r?'One dot per commit, one colour per repo':'One dot per commit. Colours are repos, grey is the rest.',side,H-side);
   return cv;
 }
 
