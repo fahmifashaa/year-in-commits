@@ -60,14 +60,22 @@ function paint(size){
   }
   return cv;
 }
+const flipping=()=>$('#share [name=look]:checked').value=='card',kind=()=>flipping()?'GIF':'Image';
 async function make(){
   const mine=++turn,size=$('#share [name=size]:checked').value,img=$('#preview'),[w,H]=SIZES[size];
+  const live=flipping(),go=$('#save'),current=()=>mine==turn&&box.open;
   made=null;$$('#share .do button').forEach(b=>b.disabled=true);
+  img.hidden=live;stage.hidden=!live;$('#gifnote').hidden=!live;go.textContent=live?'Making the GIF':'Save image';if(!live)stopCard();
   await Promise.all([600,900].map(k=>document.fonts.load(`${k} 40px Overpass`))).catch(()=>{});
-  const blob=await new Promise(ok=>paint(size).toBlob(ok,'image/png'));
-  if(mine!=turn)return;
-  if(!blob)return note('The image couldn’t be made in this browser. Try another one.');
-  made=new File([blob],`${anon()?'year-in-commits':W.login}-${W.year}-${size}.png`,{type:'image/png'});
+  if(!current())return;
+  let blob=null;
+  if(live)try{blob=await makeGif(size,deal(size),current,k=>{go.textContent=`Making the GIF, ${Math.round(k*100)}%`})}catch(e){console.error(e)}
+  else blob=await new Promise(ok=>paint(size).toBlob(ok,'image/png'));
+  if(!current())return;
+  go.textContent=live?'Save GIF':'Save image';
+  if(!blob)return note(`The ${live?'GIF':'image'} couldn’t be made in this browser. Try another one.`);
+  made=new File([blob],`${anon()?'year-in-commits':W.login}-${W.year}-${size}.${live?'gif':'png'}`,{type:blob.type});
+  if(live)return $$('#share .do button').forEach(b=>b.disabled=false);
   if(img.src)URL.revokeObjectURL(img.src);
   img.src=URL.createObjectURL(blob);img.width=w;img.height=H;
   img.alt=`${W.year} in ${plural(W.commits.length,'commit')}${anon()?'':`, by ${W.login}`}. ${lines().join('. ')}.`;
@@ -86,13 +94,13 @@ async function send(app,fallback){
   catch(e){if(e.name=='AbortError')note('');else fallback()}
 }
 const visit=u=>window.open(u,'_blank','noopener');
-$('#save').onclick=()=>{save();note(phone?'Saved. If it isn’t in your photos, press and hold the picture above and save it from there.':'Saved to your downloads.')};
-$('#insta').onclick=()=>send('Instagram',()=>{save();visit('https://www.instagram.com/');note('Image saved. In Instagram, choose Create and add it.')});
+$('#save').onclick=()=>{save();note(phone&&flipping()?'Saved. Look for it in your files or downloads.':phone?'Saved. If it isn’t in your photos, press and hold the picture above and save it from there.':'Saved to your downloads.')};
+$('#insta').onclick=()=>send('Instagram',()=>{save();visit('https://www.instagram.com/');note(kind()+' saved. In Instagram, choose Create and add it.')});
 $('#threads').onclick=()=>send('Threads',()=>{save();
   // A signed-in wrap can't be opened by link, so point to the start page instead.
   const post={text:`${W.year} in ${plural(W.commits.length,'commit')}`};
   if(window.SITE!=='')if(!anon())post.url=W.mine?here():here()+location.hash;else if(!named())post.url=here();
-  visit('https://www.threads.com/intent/post?'+new URLSearchParams(post));note('Image saved. Add it to the post that just opened in Threads.')});
+  visit('https://www.threads.com/intent/post?'+new URLSearchParams(post));note(kind()+' saved. Add it to the post that just opened in Threads.')});
 $$('#share input').forEach(i=>i.onchange=()=>{note('');make()});
 $('#shut').onclick=()=>box.close();
 box.onclick=e=>{if(e.target==box)box.close()};

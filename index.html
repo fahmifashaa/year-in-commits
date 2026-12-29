@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src blob:; connect-src https://api.github.com https://year-in-commits-signin.fahmifashaa.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src blob:; worker-src 'self'; connect-src https://api.github.com https://year-in-commits-signin.fahmifashaa.workers.dev; base-uri 'none'; form-action 'none'">
 <meta name="description" content="See a year of anyone’s public GitHub commits, one dot per commit.">
 <title>A year in commits</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -102,7 +102,12 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 .anon{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-weight:600;cursor:pointer;min-height:32px}.anon input{width:20px;height:20px;margin:0;accent-color:var(--ink);flex:none;cursor:pointer}
 .do{display:grid;grid-template-columns:1fr 1fr;gap:10px}.do .main{grid-column:1/-1}
 #shared{min-height:3em;margin:12px 0 0;font-size:1rem}#shared:empty{min-height:0;margin:0}.safe{font-size:.95rem;color:var(--soft);margin:12px 0 16px}
-@media(max-width:760px){#share{padding:20px}#share[open]{grid-template-columns:minmax(0,1fr);gap:20px}#preview{max-height:33dvh}}
+.view{min-width:0;display:grid;justify-items:center}
+#stage{--r:.5625;--h:min(620px,calc(100dvh - 88px));--cw:78cqw;width:min(100%,calc(var(--h)*var(--r)));aspect-ratio:var(--r);container-type:size;display:grid;place-items:center;background:var(--l0);border-radius:8px;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage.held{cursor:grabbing}#card{width:var(--cw);position:relative;transform-style:preserve-3d;will-change:transform}
+#card canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:calc(var(--cw)*.035);backface-visibility:hidden;-webkit-backface-visibility:hidden}#card .back{transform:rotateY(180deg)}
+.look{grid-template-columns:1fr 1fr}.look label{height:44px;justify-content:center;padding:4px}
+@media(max-width:760px){#share{padding:20px}#share[open]{grid-template-columns:minmax(0,1fr);gap:20px}#preview{max-height:33dvh}#stage{--h:42dvh}}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .beat h2,.msgs span,.share span{overflow-wrap:anywhere}
 </style>
@@ -126,9 +131,13 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 </div>
 </div>
 <dialog id="share" aria-labelledby="sharing">
-<img id="preview" alt="">
+<div class="view"><img id="preview" alt=""><div id="stage" hidden tabindex="0" role="button" aria-label="Two-sided card. Drag to turn it, or press Enter to flip it."><div id="card"></div></div></div>
 <div class="side">
 <h2 id="sharing">Share your year</h2>
+<fieldset class="look"><legend>Look</legend>
+<label><input type="radio" name="look" value="picture" checked><span>Picture</span></label>
+<label><input type="radio" name="look" value="card"><span>Flipping card</span></label>
+</fieldset>
 <fieldset><legend>Size</legend>
 <label><input type="radio" name="size" value="story" checked><i style="width:18px;height:32px"></i><span>Story<small>9:16</small></span></label>
 <label><input type="radio" name="size" value="post"><i style="width:24px;height:30px"></i><span>Post<small>4:5</small></span></label>
@@ -138,14 +147,16 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 <label class="anon"><input type="checkbox" id="anon">Hide my GitHub address</label>
 <div class="do"><button id="save" class="main" type="button">Save image</button><button id="insta" type="button">Instagram</button><button id="threads" type="button">Threads</button></div>
 <p id="shared" role="status"></p>
+<p class="safe" id="gifnote" hidden>Drag or swipe the card to turn it, tap to flip it. Instagram may show a GIF as a still picture.</p>
 <p class="safe">The image shows no repo names or commit messages.</p>
 <button id="shut" type="button">Close</button>
 </div>
 </dialog>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="config.js?v=8"></script>
-<script src="signin.js?v=8" defer></script>
-<script src="wrap.js?v=8" defer></script>
-<script src="share.js?v=8" defer></script>
+<script src="config.js?v=9"></script>
+<script src="signin.js?v=9" defer></script>
+<script src="wrap.js?v=9" defer></script>
+<script src="share.js?v=9" defer></script>
+<script src="card.js?v=9" defer></script>
 </body>
 </html>
