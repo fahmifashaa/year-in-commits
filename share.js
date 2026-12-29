@@ -83,30 +83,44 @@ async function fetchFace(u){
     const b=await createImageBitmap(await r.blob());if(faceUrl==u)face=b;
   }catch{}
 }
-const flipping=()=>$('#share [name=look]:checked').value=='card',kind=()=>flipping()?'GIF':'Image';
+const flipping=()=>$('#share [name=look]:checked').value=='card';
+// What a finished file is called, by its type.
+const KIND={'video/mp4':['video','mp4'],'image/gif':['GIF','gif'],'image/png':['image','png']};
+const kind=()=>{const k=KIND[made.type][0];return k[0].toUpperCase()+k.slice(1)};
+const wrapFile=(blob,size)=>new File([blob],`${anon()?'year-in-commits':W.login}-${W.year}-${size}.${KIND[blob.type][1]}`,{type:blob.type});
+let gif=null; // makes the GIF when asked, once the video is ready
 async function make(){
   const mine=++turn,size=$('#share [name=size]:checked').value,img=$('#preview'),[w,H]=SIZES[size];
   const live=flipping(),go=$('#save'),current=()=>mine==turn&&box.open;
-  made=null;$$('#share .do button').forEach(b=>b.disabled=true);
-  img.hidden=live;stage.hidden=!live;$('#gifnote').hidden=!live;go.textContent=live?'Making the GIF':'Save image';if(!live)stopCard();
+  made=gif=null;$$('#share .do button').forEach(b=>b.disabled=true);$('#gif').hidden=true;
+  img.hidden=live;stage.hidden=!live;$('#gifnote').hidden=!live;go.textContent=live?'Getting ready':'Save image';if(!live)stopCard();
   await Promise.all([loadFace(),...[600,900].map(k=>document.fonts.load(`${k} 40px Overpass`))]).catch(()=>{});
   if(!current())return;
   $('#facerow').hidden=!face;
   let blob=null;
-  if(live)try{blob=await makeGif(size,deal(size),current,k=>{go.textContent=`Making the GIF, ${Math.round(k*100)}%`})}catch(e){console.error(e)}
-  else blob=await new Promise(ok=>paint(size).toBlob(ok,'image/png'));
+  if(live){
+    const faces=deal(size),told=(b,t)=>k=>{b.textContent=`${t}, ${Math.round(k*100)}%`};
+    const setup=await videoSetup(size);if(!current())return;
+    $('#still').hidden=!!setup;$('#moves').hidden=!setup;
+    if(setup)try{blob=await makeVideo(size,faces,setup,current,told(go,'Making the video'))}catch(e){console.error(e)}
+    if(!current())return;
+    // A GIF takes time and most people want the video, so only make one when asked.
+    if(blob)gif=async()=>{const b=await makeGif(size,faces,current,told($('#gif'),'Making it'));return b&&wrapFile(b,size)};
+    // This browser can't make a video: offer the GIF instead.
+    else{$('#still').hidden=false;$('#moves').hidden=true;try{blob=await makeGif(size,faces,current,told(go,'Making the GIF'))}catch(e){console.error(e)}}
+  }else blob=await new Promise(ok=>paint(size).toBlob(ok,'image/png'));
   if(!current())return;
-  go.textContent=live?'Save GIF':'Save image';
-  if(!blob)return note(`The ${live?'GIF':'image'} couldn’t be made in this browser. Try another one.`);
-  made=new File([blob],`${anon()?'year-in-commits':W.login}-${W.year}-${size}.${live?'gif':'png'}`,{type:blob.type});
+  if(!blob){go.textContent='Save';return note(`The ${live?'card':'image'} couldn’t be saved in this browser. Try another one.`)}
+  made=wrapFile(blob,size);go.textContent='Save '+KIND[made.type][0];
+  $('#gif').hidden=!gif;$('#gif').textContent='Save GIF';
   if(live)return $$('#share .do button').forEach(b=>b.disabled=false);
   if(img.src)URL.revokeObjectURL(img.src);
   img.src=URL.createObjectURL(blob);img.width=w;img.height=H;
   img.alt=`${W.year} in ${plural(W.commits.length,'commit')}${anon()?'':`, by ${W.login}`}. ${lines().join('. ')}.`;
   $$('#share .do button').forEach(b=>b.disabled=false);
 }
-function save(){
-  const a=document.createElement('a');a.href=URL.createObjectURL(made);a.download=made.name;document.body.append(a);a.click();a.remove();
+function save(file=made){
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
 }
 const canSend=()=>phone&&navigator.canShare&&navigator.canShare({files:[made]});
@@ -118,7 +132,16 @@ async function send(app,fallback){
   catch(e){if(e.name=='AbortError')note('');else fallback()}
 }
 const visit=u=>window.open(u,'_blank','noopener');
-$('#save').onclick=()=>{save();note(phone&&flipping()?'Saved. Look for it in your files or downloads.':phone?'Saved. If it isn’t in your photos, press and hold the picture above and save it from there.':'Saved to your downloads.')};
+$('#gif').onclick=async()=>{
+  const job=gif,b=$('#gif');if(!job||b.disabled)return;
+  b.disabled=true;note('');let file=null;
+  try{file=await job()}catch(e){console.error(e)}
+  if(gif!=job)return; // something changed meanwhile
+  b.disabled=false;b.textContent='Save GIF';
+  if(!file)return box.open&&note('The GIF couldn’t be made in this browser. The video still works.');
+  save(file);note(phone?'GIF saved. Look for it in your files or downloads.':'GIF saved to your downloads.');
+};
+$('#save').onclick=()=>{save();note(phone&&made.type=='video/mp4'&&canSend()?'Saved to your files or downloads. If it isn’t in your photos, tap Instagram and choose Save Video in the list.':phone&&flipping()?'Saved. Look for it in your files or downloads.':phone?'Saved. If it isn’t in your photos, press and hold the picture above and save it from there.':'Saved to your downloads.')};
 $('#insta').onclick=()=>send('Instagram',()=>{save();visit('https://www.instagram.com/');note(kind()+' saved. In Instagram, choose Create and add it.')});
 $('#threads').onclick=()=>send('Threads',()=>{save();
   // A signed-in wrap can't be opened by link, so point to the start page instead.
