@@ -30,7 +30,10 @@ function paint(size){
   if('letterSpacing'in x)x.letterSpacing='-0.03em';
 
   const total=plural(W.commits.length,'commit'),title=size=='square'||wide?[`${W.year} in ${total}`]:[`${W.year} in`,total];
-  const tp=Math.min(...title.map(t=>fit(t,900,story?190:wide?180:150,iw))),titleH=tp*(.74+(title.length-1)*.92);
+  // The picture sits at the right end of the title's first line, about as tall as the line.
+  const pic=face&&$('#face').checked?face:null,round=title.length>1?.86:1;let tp=Math.min(...title.map(t=>fit(t,900,story?190:wide?180:150,iw)));
+  if(pic){font(900,tp);const need=x.measureText(title[0]).width+tp*(round+.3);if(need>iw)tp=Math.floor(tp*iw/need)}
+  const titleH=tp*(.74+(title.length-1)*.92);
 
   const jan=Date.UTC(W.year,0,1)/dayMs,days=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay(),weeks=Math.ceil((off+days)/7);
   // On tall images the year is split in two, so that each day stays big enough to see on a phone.
@@ -39,7 +42,13 @@ function paint(size){
   const min=34,columns=wide?2:1,said=lines(),room=Math.floor((area-titleH-gridH-foot-min*3)/row),tell=said.slice(0,Math.max(2,Math.min(5,room*columns)));
   const deep=Math.ceil(tell.length/columns),listH=deep*row,gap=(area-titleH-gridH-listH-foot)/3;
 
-  let yy=top;x.fillStyle=v('ink');font(900,tp);title.forEach((t,i)=>x.fillText(t,side-tp*.03,yy+tp*(.72+i*.92)));yy+=titleH+gap;
+  let yy=top;x.fillStyle=v('ink');font(900,tp);title.forEach((t,i)=>x.fillText(t,side-tp*.03,yy+tp*(.72+i*.92)));
+  if(pic){
+    const r=tp*round/2,cx=w-side-r,cy=yy+tp*.37,s=Math.min(pic.width,pic.height);
+    x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=v('d0');x.fill();x.clip();x.imageSmoothingQuality='high';
+    x.drawImage(pic,(pic.width-s)/2,(pic.height-s)/2,s,s,cx-r,cy-r,r*2,r*2);x.restore();
+  }
+  yy+=titleH+gap;
   if('letterSpacing'in x)x.letterSpacing='0px';
 
   const by=count(W.commits,dayOf),shade=shader(by),now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/dayMs;
@@ -60,14 +69,29 @@ function paint(size){
   }
   return cv;
 }
+// The profile picture, if there is one and it loads in time. Without it the image simply has no circle.
+let face=null,faceUrl='',faceJob=null;
+function loadFace(){
+  const u=W.avatar||'';
+  if(!faceJob||u!=faceUrl){face=null;faceUrl=u;faceJob=u?fetchFace(u):Promise.resolve()}
+  return faceJob;
+}
+async function fetchFace(u){
+  try{
+    const r=await fetch(/^https:/.test(u)?u+(u.includes('?')?'&':'?')+'s=400':u,{signal:AbortSignal.timeout(6000),credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!r.ok)throw 0;
+    const b=await createImageBitmap(await r.blob());if(faceUrl==u)face=b;
+  }catch{}
+}
 const flipping=()=>$('#share [name=look]:checked').value=='card',kind=()=>flipping()?'GIF':'Image';
 async function make(){
   const mine=++turn,size=$('#share [name=size]:checked').value,img=$('#preview'),[w,H]=SIZES[size];
   const live=flipping(),go=$('#save'),current=()=>mine==turn&&box.open;
   made=null;$$('#share .do button').forEach(b=>b.disabled=true);
   img.hidden=live;stage.hidden=!live;$('#gifnote').hidden=!live;go.textContent=live?'Making the GIF':'Save image';if(!live)stopCard();
-  await Promise.all([600,900].map(k=>document.fonts.load(`${k} 40px Overpass`))).catch(()=>{});
+  await Promise.all([loadFace(),...[600,900].map(k=>document.fonts.load(`${k} 40px Overpass`))]).catch(()=>{});
   if(!current())return;
+  $('#facerow').hidden=!face;
   let blob=null;
   if(live)try{blob=await makeGif(size,deal(size),current,k=>{go.textContent=`Making the GIF, ${Math.round(k*100)}%`})}catch(e){console.error(e)}
   else blob=await new Promise(ok=>paint(size).toBlob(ok,'image/png'));
@@ -104,5 +128,6 @@ $('#threads').onclick=()=>send('Threads',()=>{save();
 $$('#share input').forEach(i=>i.onchange=()=>{note('');make()});
 $('#shut').onclick=()=>box.close();
 box.onclick=e=>{if(e.target==box)box.close()};
-function openShare(){hideTip();note('');box.showModal();make()}
+function openShare(){hideTip();if(!face)faceJob=null; // try a failed picture again
+note('');box.showModal();make()}
 $('#open').onclick=openShare;

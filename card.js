@@ -105,18 +105,31 @@ const rgb=t=>{const c=document.createElement('canvas').getContext('2d');c.fillSt
 // Shrink by halves first: one big step would leave the small dots ragged.
 function shrink(cv,to){let c=cv;while(c.width>to*2){const n=document.createElement('canvas');n.width=Math.ceil(c.width/2);n.height=Math.ceil(c.height/2);n.getContext('2d').drawImage(c,0,0,n.width,n.height);c=n}
   const r=document.createElement('canvas'),x=r.getContext('2d');r.width=c.width;r.height=c.height;x.beginPath();x.roundRect(0,0,r.width,r.height,r.width*.035);x.clip();x.drawImage(c,0,0);return r}
+// A photo is a small part of the card, so its colours need places of their own among the GIF's 256.
+function photoColours(pic,most){
+  const c=document.createElement('canvas');c.width=c.height=40;const x=c.getContext('2d');x.drawImage(pic,0,0,40,40);
+  const p=x.getImageData(0,0,40,40).data,all=[];for(let i=0;i<p.length;i+=4)if(p[i+3]>200)all.push([p[i],p[i+1],p[i+2]]);
+  const spread=b=>[0,1,2].map(j=>{let lo=255,hi=0;for(const q of b){if(q[j]<lo)lo=q[j];if(q[j]>hi)hi=q[j]}return hi-lo});
+  let boxes=all.length?[all]:[];
+  while(boxes.length<most){ // split the most varied group in two, again and again
+    let at=-1,top=8,axis=0;boxes.forEach((b,i)=>{if(b.length<2)return;const s=spread(b),m=Math.max(...s);if(m>top){top=m;at=i;axis=s.indexOf(m)}});
+    if(at<0)break;
+    const b=boxes[at].sort((m,n)=>m[axis]-n[axis]),half=b.length>>1;boxes.splice(at,1,b.slice(0,half),b.slice(half));
+  }
+  return boxes.map(b=>[0,1,2].map(j=>Math.round(b.reduce((s,q)=>s+q[j],0)/b.length)));
+}
 async function makeGif(size,faces,current,progress){
   const[fw,fh]=CARD[size].frame,cv=document.createElement('canvas'),x=cv.getContext('2d',{willReadFrequently:true});cv.width=fw;cv.height=fh;
   const css=getComputedStyle(document.documentElement),v=k=>css.getPropertyValue('--'+k).trim(),bg=v('l0'),small=faces.map(f=>shrink(f,fw*FILL));
   const glare=+v('glare'),shot=deg=>{drawTurned(x,fw,fh,small.map((f,i)=>i==(Math.cos(deg*Math.PI/180)>0?0:1)?lit(f,deg,glare):f),deg,bg);return x.getImageData(0,0,fw,fh).data.buffer};
   const step=.07,n=Math.round(TURN/step),plan=[];
   for(const side of [0,180]){plan.push([side,HOLD*100]);for(let i=1;i<n;i++)plan.push([side+180*ease(i/n),step*100])}
-  const worker=new Worker('gif.js?v=10');
+  const worker=new Worker('gif.js?v=11');
   const tell=(m,move)=>new Promise((ok,no)=>{worker.onmessage=e=>ok(e.data);worker.onerror=()=>no(new Error('gif'));worker.postMessage(m,move)});
   try{
-    // GIFs hold 256 colours, so look at every angle: each one shades the card a little differently.
-    const strip=deg=>{shot(deg);return x.getImageData(0,fh/2-50,fw,100).data.buffer},samples=[...[0,180].map(shot),...plan.map(p=>strip(p[0]))];
-    await tell({start:{w:fw,h:fh,samples,keys:['l0','ground','ink','soft','d0','d1','d2','d3','d4','l1','l2','l3','l4','l5'].map(k=>rgb(v(k)))}},samples);
+    // GIFs hold 256 colours, so look at the card from many angles: each one shades the card a little differently.
+    const ph=Math.round(fw*FILL*faces[0].height/faces[0].width),strip=deg=>{shot(deg);return x.getImageData(0,fh/2-ph*.42,fw,ph*.6).data.buffer},samples=[...[0,180].map(shot),...plan.filter((p,i)=>i%2).map(p=>strip(p[0]))];
+    await tell({start:{w:fw,h:fh,samples,keys:['l0','ground','ink','soft','d0','d1','d2','d3','d4','l1','l2','l3','l4','l5'].map(k=>rgb(v(k))).concat(face&&$('#face').checked?photoColours(face,40):[],[.12,.24,.36,.48,.6,.72].map(k=>rgb(v("ink")).map(c=>Math.round(c+(255-c)*k))))}},samples);
     for(let i=0;i<plan.length;i++){
       const b=shot(plan[i][0]);await tell({frame:b,delay:Math.round(plan[i][1])},[b]);
       if(!current())return null;

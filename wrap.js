@@ -86,7 +86,7 @@ async function read(user,year,signal,progress){
   }
   const commits=[...seen.values()].filter(c=>D(c.t).getUTCFullYear()==year).sort((a,b)=>a.t-b.t);
   if(!commits.length)throw new Shown(`${login} has no public commits that GitHub can find in ${year}. Try another year.`);
-  return{login,name:who.name,year,commits,own:!!scope,partial:partial||rows<total*.98};
+  return{login,name:who.name,avatar:who.avatar_url,year,commits,own:!!scope,partial:partial||rows<total*.98};
 }
 
 /* ---------- finding the story ---------- */
@@ -289,7 +289,7 @@ async function route(){
   if(!m){W=null;return}
   const user=m[1],year=+m[2];$('#user').value=user;$('#year').value=year;
   if($('#year').value!=year){$('#year').value=years[0];$('#status').textContent=`Pick a year from ${years.at(-1)} to ${years[0]}.`;return}
-  const key=`wrap:${user.toLowerCase()}/${year}`;
+  const key=`wrap2:${user.toLowerCase()}/${year}`;
   const mineToo=!!session&&session.login.toLowerCase()==user.toLowerCase();
   if(!mineToo)try{const hit=JSON.parse(sessionStorage.getItem(key));if(hit&&Date.now()-hit.saved<36e5)return show(hit.w)}catch{}
   const mine=job=new AbortController();progress(0,0);

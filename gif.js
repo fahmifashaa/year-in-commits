@@ -18,7 +18,7 @@ function choose(samples,keys){
 }
 function nearest(k){
   const r=(k>>10<<3)+4,g=((k>>5&31)<<3)+4,b=((k&31)<<3)+4;let best=0,d=1e9;
-  for(let i=0;i<256;i++){const p=palette[i],e=(p[0]-r)**2*3+(p[1]-g)**2*6+(p[2]-b)**2;if(e<d){d=e;best=i}}
+  for(let i=0;i<256;i++){const p=palette[i],e=(p[0]-r)**2*3+(p[1]-g)**2*5+(p[2]-b)**2*3;if(e<d){d=e;best=i}}
   return near[k]=best;
 }
 function begin(){
