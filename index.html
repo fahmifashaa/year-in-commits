@@ -80,6 +80,13 @@ select option{color:#14204a;background:#fff;font-size:1rem}
 @media(max-width:760px){.gh{position:static}.callout{left:0;top:calc(100% + 10px);transform:none;max-width:min(400px,100%)}.callout::before{display:none}.callout::after{right:0;left:0;top:-10px;bottom:auto;width:auto;height:10px}}
 /* Touch screens can't hover, so the message sits under the row. */
 @media(hover:none){#account:has(.gh),.gh{display:contents}.callout{position:static;transform:none;visibility:visible!important;background:none;color:inherit;padding:0;flex:1 0 100%;max-width:none}.callout::before,.callout::after{display:none}}
+:root{--d0:#dde2f0;--d1:#a5cbf6;--d2:#5fa3ec;--d3:#1f6fcb;--d4:#0c3f80}
+@media(prefers-color-scheme:dark){:root{--d0:#263260;--d1:#24508f;--d2:#2f78cd;--d3:#63aaf5;--d4:#c3e0ff}}
+#days{margin:0 0 48px}#grid{display:block;width:100%;overflow:visible}#grid.on{cursor:pointer}
+#grid text{font:600 13px Overpass,"Avenir Next",sans-serif;fill:var(--soft)}
+.scale{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;margin-top:12px;font-size:.95rem;color:var(--soft)}
+.steps{display:flex;align-items:center;gap:5px}.steps i{width:12px;height:12px;border-radius:50%}
+.steps i:nth-child(1){background:var(--d0);margin-left:4px}.steps i:nth-child(2){background:var(--d1)}.steps i:nth-child(3){background:var(--d2)}.steps i:nth-child(4){background:var(--d3)}.steps i:nth-child(5){background:var(--d4);margin-right:4px}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .beat h2,.msgs span,.share span{overflow-wrap:anywhere}
 </style>
@@ -97,14 +104,14 @@ select option{color:#14204a;background:#fff;font-size:1rem}
 <p id="status" role="status">Works for anyone’s public commits, read straight from GitHub. Most accounts take a few seconds, very busy ones a few minutes.</p>
 </section>
 <div id="wrap" hidden>
-<header><h1 id="title" tabindex="-1"></h1><p id="intro"></p><ul class="key"><li><i></i>Commit</li><li><i class="m"></i>Merge</li></ul></header>
+<header><h1 id="title" tabindex="-1"></h1><div id="days"><svg id="grid" role="img"></svg><div class="scale"><span>Each dot is a day</span><span class="steps" aria-hidden="true">Less<i></i><i></i><i></i><i></i><i></i>More</span></div></div><p id="intro"></p><ul class="key"><li><i></i>Commit</li><li><i class="m"></i>Merge</li></ul></header>
 <main id="line"></main>
 <footer><details><summary>Commits by month and repo</summary><div class="scroll"><table id="tbl"></table></div></details><p id="note"></p></footer>
 </div>
 </div>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="config.js?v=4"></script>
-<script src="signin.js?v=4" defer></script>
-<script src="wrap.js?v=4" defer></script>
+<script src="config.js?v=5"></script>
+<script src="signin.js?v=5" defer></script>
+<script src="wrap.js?v=5" defer></script>
 </body>
 </html>

@@ -211,7 +211,7 @@ function layout(){
   const month=x=>D(x.t).getUTCMonth();
   const step=Math.max(9,Math.min(40,2600/c.length));let yy=30,pm=-1;
   // With few dots the text would run ahead of them, so each dot waits for the story before it.
-  share(small);const wait=c.length<150?$$('.beat').map(s=>[+s.dataset.at,s.offsetHeight+56]):[];let told=0;
+  year();share(small);const wait=c.length<150?$$('.beat').map(s=>[+s.dataset.at,s.offsetHeight+56]):[];let told=0;
   y=c.map((x,i)=>{const m=month(x);if(m!=pm){if(pm>=0)yy+=56;pm=m}else yy+=step;
     if(wait.length&&wait[0][0]==i){yy=Math.max(yy,told+16);told=yy-16;while(wait.length&&wait[0][0]==i)told+=wait.shift()[1]}
     return yy});
@@ -225,6 +225,28 @@ function layout(){
   const H=y.at(-1)+30;g.setAttribute('height',H);g.setAttribute('viewBox',`0 0 ${w} ${H}`);
   let end=0;$$('.beat').forEach(s=>{const t=Math.max(y[+s.dataset.at]-16,end);s.style.top=t+'px';end=t+s.offsetHeight+56});
   $('#line').style.height=Math.max(end,H+10)+'px';place();
+}
+// The year as a grid of days, a column per week starting on Sunday, like GitHub's own.
+function year(){
+  const g=$('#grid'),w=g.parentNode.clientWidth,small=w<600,jan=Date.UTC(W.year,0,1)/dayMs,n=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay();
+  const cols=Math.ceil((off+n)/7),x0=small?0:40,y0=24,q=(w-x0)/cols,by=count(W.commits,dayOf),now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/dayMs;
+  // Four shades split this person's active days into quarters, so quiet years still show a shape.
+  const v=[...by.values()].sort((a,b)=>a-b),max=v.at(-1),cuts=[.25,.5,.75].map(f=>v[Math.floor((v.length-1)*f)]);
+  const shade=k=>!k?0:max<=4?k:1+cuts.filter(c=>k>c).length;
+  g.replaceChildren();g.setAttribute('viewBox',`0 0 ${w} ${y0+q*7}`);g.setAttribute('height',y0+q*7);
+  g.setAttribute('aria-label',`${plural(by.size,'day')} with a commit in ${W.year}, one dot per day. The busiest had ${fmt(max)}.`);
+  if(!small)[1,3,5].forEach(d=>el(g,'text',{x:0,y:y0+q*(d+.5)+4},DAY[d].slice(0,3)));
+  MON.forEach((m,i)=>el(g,'text',{x:x0+Math.ceil((off+Date.UTC(W.year,i,1)/dayMs-jan)/7)*q,y:12},m));
+  for(let i=0;i<n;i++){const k=by.get(jan+i)||0,c=(off+i)%7;el(g,'circle',{cx:x0+(Math.floor((off+i)/7)+.5)*q,cy:y0+(c+.5)*q,r:q*.4,fill:`var(--d${shade(k)})`,...(jan+i>today&&!k?{opacity:.4}:{})})}
+  const ring=el(g,'circle',{r:q*.5+1,fill:'none',stroke:'var(--ink)','stroke-width':2,visibility:'hidden'});
+  const pick=e=>{const b=g.getBoundingClientRect(),c=Math.floor((e.clientX-b.left-x0)/q),d=Math.floor((e.clientY-b.top-y0)/q),i=c*7+d-off;
+    return c>=0&&d>=0&&d<7&&i>=0&&i<n?{c,d,day:jan+i,k:by.get(jan+i)||0}:null};
+  const clear=()=>{ring.setAttribute('visibility','hidden');g.classList.remove('on');hideTip()};
+  g.onpointerleave=clear;
+  g.onpointermove=e=>{const p=pick(e);if(!p)return clear();ring.setAttribute('cx',x0+(p.c+.5)*q);ring.setAttribute('cy',y0+(p.d+.5)*q);ring.setAttribute('visibility','visible');g.classList.toggle('on',!!p.k);
+    tip(e.clientX,e.clientY,[p.k?plural(p.k,'commit'):p.day>today?'Still to come':'No commits',`${wday(p.day)} ${dm(p.day*dayMs)}`])};
+  // Clicking a day goes to its first commit in the timeline.
+  g.onclick=e=>{const p=pick(e);if(!p||!p.k)return;clear();scrollTo({top:graph.getBoundingClientRect().top+scrollY+y[W.commits.findIndex(x=>dayOf(x)==p.day)]-innerHeight*.3,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 }
 function share(small){const s=$('.share');if(!s)return;s.replaceChildren();const m=Math.max(...S.lanes.map(l=>l.n));
   S.lanes.map((l,i)=>({...l,i})).sort((a,b)=>!a.r-!b.r||b.n-a.n).forEach(l=>{const bar=()=>{h(s,'div').style.cssText=`background:${col(l.i)};width:${l.n/m*100}%`};
