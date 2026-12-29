@@ -72,7 +72,7 @@ async function readMine(year,signal,say){
   // A day either side, so that time zones can't drop a commit; the year is checked again below.
   const since=`${year-1}-12-31T00:00:00Z`,until=`${year+1}-01-02T00:00:00Z`;
   say('Finding your repos.');
-  const v=(await call('/graphql',signal,{query:`query($a:DateTime!,$b:DateTime!){viewer{id login contributionsCollection(from:$a,to:$b){commitContributionsByRepository(maxRepositories:100){repository{id}}}}}`,
+  const v=(await call('/graphql',signal,{query:`query($a:DateTime!,$b:DateTime!){viewer{id login name contributionsCollection(from:$a,to:$b){commitContributionsByRepository(maxRepositories:100){repository{id}}}}}`,
     variables:{a:`${year}-01-01T00:00:00Z`,b:`${year}-12-31T23:59:59Z`}})).data.viewer;
   const ids=new Set(v.contributionsCollection.commitContributionsByRepository.map(x=>x.repository.id));
   const pages=async(path,key,each)=>{for(let p=1;;p++){const j=await call(`${path}?per_page=100&page=${p}`,signal);j[key].forEach(each);if(j[key].length<100)return}};
@@ -102,5 +102,5 @@ async function readMine(year,signal,say){
   }
   const commits=[...seen.values()].filter(c=>D(c.t).getUTCFullYear()==year).sort((a,b)=>a.t-b.t);
   if(!commits.length)throw new Shown(`No commits of yours turned up in ${year}. Use “Choose private repos” to add more, or try another year.`);
-  return{login:v.login,year,commits,partial,mine:true};
+  return{login:v.login,name:v.name,year,commits,partial,mine:true};
 }

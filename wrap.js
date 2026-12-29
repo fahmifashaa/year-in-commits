@@ -86,77 +86,135 @@ async function read(user,year,signal,progress){
   }
   const commits=[...seen.values()].filter(c=>D(c.t).getUTCFullYear()==year).sort((a,b)=>a.t-b.t);
   if(!commits.length)throw new Shown(`${login} has no public commits that GitHub can find in ${year}. Try another year.`);
-  return{login,year,commits,own:!!scope,partial:partial||rows<total*.98};
+  return{login,name:who.name,year,commits,own:!!scope,partial:partial||rows<total*.98};
 }
 
 /* ---------- finding the story ---------- */
+let hidden=false; // hides repo names and messages, for screenshots
+const WORDS='no one two three four five six seven eight nine ten'.split(' '),word=n=>WORDS[n]||fmt(n),Cap=s=>s[0].toUpperCase()+s.slice(1);
+const wday=d=>DAY[D(d*dayMs).getUTCDay()],mon=d=>D(d*dayMs).getUTCMonth();
+const range=(a,b)=>a==b?`on ${dm(a*dayMs)}`:`from ${mon(a)==mon(b)?D(a*dayMs).getUTCDate():dm(a*dayMs)} to ${dm(b*dayMs)}`;
+const partOf=k=>k<5?'night':k<12?'morning':k<17?'afternoon':k<21?'evening':'night';
+const clock=k=>k==0?'midnight':k==12?'noon':`${k%12||12} ${k<12?'in the morning':k<17?'in the afternoon':k<21?'in the evening':'at night'}`;
+const ago=n=>n==0?'that same day':n==1?'the day before':`${word(n)} days before`;
+const most=m=>[...m].reduce((a,b)=>b[1]>a[1]?b:a);
+const count=(a,f)=>a.reduce((m,x)=>{const k=f(x);return m.set(k,(m.get(k)||0)+1)},new Map());
 function study({login,year,commits:c}){
-  const count=(a,f)=>a.reduce((m,x)=>{const k=f(x);return m.set(k,(m.get(k)||0)+1)},new Map());
-  const top=m=>[...m].reduce((a,b)=>b[1]>a[1]?b:a);
-  const byRepo=count(c,x=>x.repo),big=[...byRepo].sort((a,b)=>b[1]-a[1]);
+  const byRepo=count(c,x=>x.repo),big=[...byRepo].sort((a,b)=>b[1]-a[1]),rank=new Map(big.map(([r],i)=>[r,i+1]));
   const keep=big.length<=6?big:big.slice(0,5),rest=big.length-keep.length;
   const first=r=>c.findIndex(x=>x.repo==r);
-  const short=r=>r.toLowerCase().startsWith(login.toLowerCase()+'/')?r.slice(login.length+1):r;
+  // Leave the owner off unless two repos share a name; the tooltip always has the full one.
+  const bare=r=>r.slice(r.indexOf('/')+1),same=count(big,b=>bare(b[0]).toLowerCase()),mine=r=>r.toLowerCase().startsWith(login.toLowerCase()+'/');
+  const short=r=>hidden?`repo ${rank.get(r)}`:mine(r)||same.get(bare(r).toLowerCase())==1?bare(r):r;
   const lanes=keep.map(([r,n])=>({r,n,name:short(r)})).sort((a,b)=>first(a.r)-first(b.r));
   if(rest)lanes.push({r:null,n:c.length-lanes.reduce((s,l)=>s+l.n,0),name:`${rest} others`});
   const at=new Map(lanes.map((l,i)=>[l.r,i]));c.forEach(x=>x.lane=at.has(x.repo)?at.get(x.repo):lanes.length-1);
   const byDay=count(c,dayOf),days=[...byDay.keys()];
-  let gap={n:0},streak={n:1,end:days[0]},run=1;
-  days.forEach((d,i)=>{if(!i)return;const g=d-days[i-1]-1;if(g>gap.n)gap={n:g,from:days[i-1]+1,to:d-1};run=g?1:run+1;if(run>streak.n)streak={n:run,end:d}});
+  const gaps=[];let streak={n:1,end:days[0]},run=1;
+  days.forEach((d,i)=>{if(!i)return;const g=d-days[i-1]-1;if(g)gaps.push({n:g,from:days[i-1]+1,to:d-1});run=g?1:run+1;if(run>streak.n)streak={n:run,end:d}});
+  const longest=Math.max(0,...gaps.map(g=>g.n));
   const hours=Array(24).fill(0);c.forEach(x=>hours[D(x.t).getUTCHours()]++);
   const months=Array(12).fill(0);c.forEach(x=>months[D(x.t).getUTCMonth()]++);
-  const phrases=[...count(c.filter(x=>!x.merge&&x.msg.trim()),x=>x.msg.trim().toLowerCase())].filter(m=>m[1]>2).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const[bd,bn]=top(byDay);
-  return{lanes,big,days,gap,streak,hours,months,phrases,short,day:{d:bd,n:bn,a:c.findIndex(x=>dayOf(x)==bd)},claude:c.filter(x=>x.claude).length};
+  const said=count(c.filter(x=>!x.merge&&x.msg.trim()),x=>x.msg.trim().toLowerCase());
+  const phrases=[...said].filter(m=>m[1]>2).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  // The same letters in another order is nearly always a typo of the same message.
+  const key=s=>[...s].sort().join(''),slip=[...said].find(([m,k])=>k<3&&m.length>4&&phrases.some(p=>p[0]!=m&&key(p[0])==key(m)));
+  if(slip)phrases.push(slip);
+  const peak=([d,n])=>({d,n,a:c.findIndex(x=>dayOf(x)==d)}),day=peak(most(byDay));
+  const far=[...byDay].filter(([d])=>Math.abs(d-day.d)>30),other=far.length?peak(most(new Map(far))):null;
+  let week={n:0};days.forEach((d,i)=>{const w=days.slice(i).filter(x=>x<d+7),n=w.reduce((s,x)=>s+byDay.get(x),0);if(n>week.n)week={n,from:d,to:w.at(-1)}});
+  // Latest night: the commit closest to dawn, before 05:00.
+  const mins=x=>Math.floor(x.t%dayMs/6e4),late=c.filter(x=>mins(x)<300).reduce((a,x)=>!a||mins(x)>mins(a)?x:a,null);
+  return{lanes,big,days,longest,breaks:gaps.filter(g=>g.n==longest),streak,hours,months,phrases,short,day,other,week,late,first,claude:c.filter(x=>x.claude).length};
 }
 function beats(w,s){
-  const c=w.commits,n=c.length,out=[],idx=d=>c.findIndex(x=>dayOf(x)>=d);
-  const add=(at,title,lines,o={})=>out.push({at,title,lines,...o}),f=c[0],l=c[n-1];
-  add(0,`${DAY[D(f.t).getUTCDay()]} ${dm(f.t)}, ${hm(f.t)}`,[`The year’s first ${w.mine?'':'public '}commit, to ${s.short(f.repo)}: “${f.msg}”`]);
-  if(s.gap.n>=7)add(Math.max(0,idx(s.gap.to+1)-1),`${s.gap.n} days of nothing`,[`No ${w.mine?'':'public '}commits from ${dm(s.gap.from*dayMs)} to ${dm(s.gap.to*dayMs)}. That was the longest break.`]);
-  if(s.phrases.length)add(c.findIndex(x=>x.msg.trim().toLowerCase()==s.phrases[0][0]),'Said it before',['The commit messages that came up most.'],{phrases:s.phrases});
-  const mm=s.months.indexOf(Math.max(...s.months)),mn=s.months[mm];
-  if(n>=50&&s.months.filter(Boolean).length>2)add(c.findIndex(x=>D(x.t).getUTCMonth()==mm),`${MONTH[mm]} was the busy one`,[`${plural(mn,'commit')}, or ${Math.round(mn/n*100)}% of the year in one month.`]);
-  if(s.day.n>=3){const on=c.slice(s.day.a,s.day.a+s.day.n),r=new Set(on.map(x=>x.repo)).size;
-    add(s.day.a,`${s.day.n} commits in a day`,[`${DAY[D(s.day.d*dayMs).getUTCDay()]} ${dm(s.day.d*dayMs)}, the shaded stretch of the graph. The first came at ${hm(on[0].t)} and the last at ${hm(on.at(-1).t)}, across ${plural(r,'repo')}.`],{big:1})}
-  if(s.streak.n>=3)add(idx(s.streak.end-s.streak.n+1),`${s.streak.n} days without a gap`,[`The longest streak ran from ${dm((s.streak.end-s.streak.n+1)*dayMs)} to ${dm(s.streak.end*dayMs)}.`]);
-  if(s.claude>=3)add(c.findIndex(x=>x.claude),'Claude shows up in the log',[`${plural(s.claude,'commit')} list Claude as co-author. This is where the first one landed.`]);
-  const now=new Date().getFullYear()==w.year,merges=c.filter(x=>x.merge).length;
-  add(n-1,now?'That’s the year so far':'That was the year',[`${plural(s.days.length,'day')} with a commit, ${plural(s.big.length,'repo')} and ${plural(merges,'merge')}. The last commit landed on ${dm(l.t)} at ${hm(l.t)}.`],{big:1,end:1});
+  const c=w.commits,n=c.length,out=[],idx=d=>c.findIndex(x=>dayOf(x)>=d),pub=w.mine?'':'public ';
+  const add=(at,title,lines,o={})=>out.push({at,title,lines:lines.filter(Boolean),...o}),f=c[0],l=c[n-1],F=dayOf(f),L=dayOf(l);
+  const today=new Date(),now=today.getFullYear()==w.year,yearEnd=Date.UTC(w.year,11,31)/dayMs;
+  const stop=now?Math.floor(Date.UTC(w.year,today.getMonth(),today.getDate())/dayMs):yearEnd;
+  // How one day went: where the commits landed, and how new that repo was.
+  const where=p=>{const on=c.slice(p.a,p.a+p.n),[r,k]=most(count(on,x=>x.repo)),old=p.d-dayOf(c[s.first(r)]);
+    const fresh=s.big.length>1&&old<=7&&p.d-F>7?old?`, a repo you hadn’t touched all year until ${ago(old)}`:', a repo you hadn’t touched all year until then':'';
+    const repos=new Set(on.map(x=>x.repo)).size;
+    return{on,text:repos==1?`${p.n==2?'Both':`All ${fmt(p.n)}`} went to ${s.short(r)}${fresh}.`:k/p.n>=.5?`${k>10?`Of those, ${fmt(k)}`:`${Cap(word(k))} of them`} went to ${s.short(r)}${fresh}.`:`They were spread over ${word(repos)} repos.`}};
+
+  const k0=s.big.find(b=>b[0]==f.repo)[1],top=s.big[0][0]==f.repo&&s.big.length>1,hr=D(f.t).getUTCHours();
+  add(0,`${wday(F)} ${dm(f.t)}, ${hm(f.t)}`,[
+    `${hidden||!f.msg.trim()?'Your':`“${cut(f.msg.trim(),90)}${/[.!?…]$/.test(cut(f.msg.trim(),90))?'':'.'}” That was your`} first ${pub}commit of the year, to ${s.short(f.repo)}, ${hr<5?`in the small hours of a ${wday(F)}`:`on a ${wday(F)} ${partOf(hr)}`}.`+
+    (n==1?' It was also the only one.':k0==1?' You didn’t commit there again all year.':` ${s.big.length==1?'Everything else went there too':`The repo ended up with ${fmt(k0)} commits${top?', more than any other':''}`}${s.big.length>1&&l.repo==f.repo?', and your last commit here belongs to it too':''}.`)]);
+
+  if(s.longest>=7){const b=s.breaks,g=b.at(-1),again=L-g.to>g.n*3&&stop-L<g.n;
+    add(Math.max(0,idx((b.length==2?g:b[0]).to+1)-1),`${s.longest} days of nothing${b.length==2?', twice':b.length>2?`, ${word(b.length)} times`:''}`,[
+      `You didn’t make a single ${pub}commit ${range(b[0].from,b[0].to)}${b.length==2?`, or ${range(g.from,g.to)}`:''}. ${b.length>1?'Those were your longest breaks':'That was your longest break'}${again?', and you haven’t taken one that long since':''}.`])}
+
+  const o=s.other;
+  if(o&&n>=60&&o.n>=5){const q=where(o);
+    add(o.a,`${o.n} commits in one ${wday(o.d)}`,[`On ${dm(o.d*dayMs)} you started at ${hm(q.on[0].t)} and finished at ${hm(q.on.at(-1).t)}. ${q.text}`])}
+
+  if(s.phrases.length&&!hidden){const p=s.phrases[0][0],hit=c.filter(x=>x.msg.trim().toLowerCase()==p),a=MONTH[mon(dayOf(hit[0]))],b=MONTH[mon(dayOf(hit.at(-1)))];
+    add(c.indexOf(hit[0]),p.length<=24?`The “${p}” era`:'Said it before',[`${a==b?`In ${a}`:`Between ${a} and ${b}`}, ${p.length<=24?'your commit messages got to the point':'you kept reaching for the same commit message'}.`],{phrases:s.phrases})}
+
+  if(s.claude>=3){const by=Array(12).fill(0);c.forEach(x=>x.claude&&by[D(x.t).getUTCMonth()]++);const m=by.indexOf(Math.max(...by)),i=c.findIndex(x=>x.claude);
+    add(i,'Claude shows up in the log',[`${fmt(s.claude)} commits this year list Claude as co-author. The first was on ${dm(c[i].t)}. ${by.filter(Boolean).length>1?by[m]==s.months[m]?`In ${MONTH[m]} it was every one of them.`:`In ${MONTH[m]} it was ${fmt(by[m])} out of ${fmt(s.months[m])}.`:''}`])}
+
+  if(s.day.n>=3){const q=where(s.day),night=s.late&&dayOf(s.late)==s.day.d&&s.late!=q.on[0]&&s.late!=q.on.at(-1);
+    add(s.day.a,`${s.day.n} commits in a day`,[`${wday(s.day.d)} ${dm(s.day.d*dayMs)}, the shaded stretch beside this. The first came at ${hm(q.on[0].t)} and the last at ${hm(q.on.at(-1).t)}${night?`, with one at ${hm(s.late.t)} that was your latest night of the year`:''}.`,q.text],{big:1})}
+
+  const k=s.week,span=k.to-k.from+1,part=k.n/n;
+  if(n>=100&&part>=.12&&span>1){const half=s.months.slice(0,6).reduce((a,b)=>a+b),fr=[[.5,'Half'],[1/3,'One third'],[.25,'A quarter'],[.2,'One fifth']].find(x=>Math.abs(x[0]-part)<.012);
+    add(c.findLastIndex(x=>dayOf(x)<=k.to),`${fr?fr[1]:Math.round(part*100)+'%'} of the year in ${word(span)} days`,[`You made ${fmt(k.n)} commits ${range(k.from,k.to)}. ${mon(k.from)>5&&half&&half<k.n*1.2?`The whole first half of the year had ${fmt(half)}.`:`Spread evenly, the year would come to ${fmt(Math.max(1,Math.round(n/(stop-yearEnd+(w.year%4?365:366))*span)))} in that time.`}`])}
+
+  if(s.streak.n>=3){const a=s.streak.end-s.streak.n+1,sun=Array.from({length:s.streak.n},(_,i)=>D((a+i)*dayMs).getUTCDay()),we=Math.min(sun.filter(x=>x==0).length,sun.filter(x=>x==6).length);
+    add(idx(a),`${s.streak.n} days without a gap`,[`Your longest streak ran ${range(a,s.streak.end)}${we==1?', weekend included':we>1?', weekends included':''}. ${s.streak.n==s.longest?'It’s exactly as long as your longest break.':''}`])}
+
+  const left=yearEnd-stop,merges=c.filter(x=>x.merge).length;
+  add(n-1,now?'That’s your year so far':'That was your year',[`${plural(s.days.length,'day')} with a commit${merges?`, and ${plural(merges,'merge')}`:''}. The ${now?'latest':'last'} landed on ${wday(L)} ${dm(l.t)} at ${hm(l.t)}${now&&left>0?`, ${left==1?'so there’s still one day':`so there are still ${word(left)} days`} left to spoil the numbers`:''}.`],{big:1,end:1});
+
   // Charts have no date of their own: put each in the widest open stretch.
   const float=(title,lines,o)=>{const p=[...new Set(out.map(b=>b.at))].sort((a,b)=>a-b);let g=0,at=0;p.forEach((v,i)=>{if(i&&v-p[i-1]>g){g=v-p[i-1];at=p[i-1]+(g>>1)}});add(at,title,lines,o)};
-  if(n>=20){const k=s.hours.indexOf(Math.max(...s.hours));float(`The busiest hour is ${pad(k)}:00`,[`${plural(s.hours[k],'commit')} landed between ${pad(k)}:00 and ${pad(k)}:59.`],{hours:1})}
-  if(s.big.length>1){const p=Math.round(s.big[0][1]/n*100);float('Where it all went',[`${s.short(s.big[0][0])} took ${p}% of the commits.`],{share:1})}
+  if(n>=20){const h=s.hours,m=h.indexOf(Math.max(...h)),dist=i=>Math.min(Math.abs(i-m),24-Math.abs(i-m));
+    const second=h.map((v,i)=>i).filter(i=>dist(i)>3&&h[i]>h[(i+23)%24]&&h[i]>h[(i+1)%24]&&h[i]>=Math.max(3,h[m]*.25)).sort((a,b)=>h[b]-h[a])[0];
+    float(`Your busiest hour is ${clock(m)}`,[`${plural(h[m],'commit')} landed between ${pad(m)}:00 and ${pad(m)}:59.${second!=null?` There’s a second wind at ${pad(second)}:00.`:''}`],{hours:[m,second]})}
+  if(s.big.length>1){const r=s.big.length,t3=Math.round(s.big.slice(0,3).reduce((a,b)=>a+b[1],0)/n*100),t1=Math.round(s.big[0][1]/n*100);
+    float('Where it all went',[r>4&&t3>=60?`${Cap(word(r))} repos, though three of them took ${t3}% of your commits.`:`${Cap(word(r))} repos, with ${t1}% of your commits in ${s.big[1][1]==s.big[0][1]?'each of the busiest':s.short(s.big[0][0])}.`],{share:1})}
   return out.sort((a,b)=>a.at-b.at||(a.end||0)-(b.end||0));
 }
 
 /* ---------- drawing ---------- */
 let W=null,S=null,y=[],xs=[],hi=null,graph=null,width=0;
-function show(w){
+function show(w,again){
+  if(!again)hidden=false;
   W=w;S=study(w);const n=w.commits.length;
   $('#start').hidden=true;$('#wrap').hidden=false;
   document.title=`${w.login}: ${w.year} in ${plural(n,'commit')}`;$('#title').textContent=`${w.year} in ${plural(n,'commit')}`;
-  $('#intro').textContent=`Every dot below is a ${w.mine?'':'public '}commit by ${w.login}${w.own?' to their own repos':''}, in the order it was made. The busier the month, the longer it takes to scroll past.`;
-  $('#note').textContent=w.mine?`Counts cover your commits on each repo’s default branch, merges included, in public repos and the private ones you chose. Times are in your current time zone. This wrap exists only in this tab: reloading or sharing the address shows public commits only.${w.partial?' Some repos couldn’t be read, so some commits may be missing.':''}`:`Counts cover public commits GitHub credits to ${w.login} on each repo’s default branch, merges included. A commit found in several repos counts once, for the oldest one.${w.own?' There were too many results to read them all, so this covers only repos they own.':''} Times are as recorded in each commit.`+(w.partial?' GitHub returned an incomplete list this time, so some commits may be missing.':'');
+  $('#intro').textContent=`Every dot below is one of ${w.mine?'yours':`your public commits${w.own?' to your own repos':''}`}, ${w.name||w.login}, in the order you made it. The busier the month, the longer it takes to scroll past.`;
+  $('#note').textContent=w.mine?`Counts cover your commits on each repo’s default branch, merges included, in public repos and the private ones you chose. Times are in your current time zone. This wrap exists only in this tab: reloading or sharing the address shows public commits only.${w.partial?' Some repos couldn’t be read, so some commits may be missing.':''}`:`Counts cover public commits GitHub credits to @${w.login} on each repo’s default branch, merges included. A commit found in several repos counts once, for the oldest one.${w.own?` There were too many results to read them all, so this covers only repos @${w.login} owns.`:''} Times are as recorded in each commit.`+(w.partial?' GitHub returned an incomplete list this time, so some commits may be missing.':'');
   const main=$('#line');main.replaceChildren();
   graph=el(main,'svg',{id:'graph',role:'img','aria-label':`${plural(n,'commit')} in order, one lane per repository. Monthly totals are in the table at the end of the page.`});
   graph.addEventListener('pointermove',point);graph.addEventListener('pointerleave',hideTip);
   for(const b of beats(w,S)){
     const s=h(main,'section',null,'beat'+(b.big?' big':''));s.dataset.at=b.at;h(s,'h2',b.title);b.lines.forEach(t=>h(s,'p',t));
-    if(b.phrases){const u=h(s,'ul',null,'msgs');b.phrases.forEach(([m,k])=>{const li=h(u,'li');h(li,'span',cut(m,70));h(li,'b',`${k} times`)})}
-    if(b.hours)drawHours(s);
+    if(b.phrases){const u=h(s,'ul',null,'msgs');b.phrases.forEach(([m,k])=>{const li=h(u,'li');h(li,'span',cut(m,70));h(li,'b',k==1?'once':k==2?'twice':`${k} times`)})}
+    if(b.hours)drawHours(s,b.hours);
     if(b.share)h(s,'div',null,'share');
     if(b.end){const a=h(s,'div',null,'acts'),k=w.mine?{}:h(a,'button','Copy link'),m=h(a,'button','Make another');
+      const v=h(a,'button',hidden?'Show repo names and messages':'Hide repo names and messages');v.setAttribute('aria-pressed',hidden);
+      v.onclick=()=>{const was=v.getBoundingClientRect().top;hidden=!hidden;show(W,1);const again=$('.acts [aria-pressed]');scrollBy(0,again.getBoundingClientRect().top-was);again.focus({preventScroll:true})};
       k.onclick=async()=>{try{await navigator.clipboard.writeText(location.href);k.textContent='Link copied'}catch{k.textContent='Copy it from the address bar'}};
       m.onclick=()=>{location.hash=''}}
   }
-  table();width=innerWidth;layout();scrollTo(0,0);$('#title').focus({preventScroll:true});
+  table();width=innerWidth;layout();if(!again){scrollTo(0,0);$('#title').focus({preventScroll:true})}
 }
 function layout(){
   const c=W.commits,g=graph,small=innerWidth<=760,w=small?112:300,L=S.lanes.length;g.replaceChildren();
   const x0=small?40:64,dx=small?14:40;xs=S.lanes.map((_,i)=>x0+i*dx);
   const month=x=>D(x.t).getUTCMonth();
-  const step=Math.max(9,Math.min(40,2600/c.length));let yy=30,pm=-1;y=c.map(x=>{const m=month(x);if(m!=pm){if(pm>=0)yy+=56;pm=m}else yy+=step;return yy});
+  const step=Math.max(9,Math.min(40,2600/c.length));let yy=30,pm=-1;
+  // With few dots the text would run ahead of them, so each dot waits for the story before it.
+  share(small);const wait=c.length<150?$$('.beat').map(s=>[+s.dataset.at,s.offsetHeight+56]):[];let told=0;
+  y=c.map((x,i)=>{const m=month(x);if(m!=pm){if(pm>=0)yy+=56;pm=m}else yy+=step;
+    if(wait.length&&wait[0][0]==i){yy=Math.max(yy,told+16);told=yy-16;while(wait.length&&wait[0][0]==i)told+=wait.shift()[1]}
+    return yy});
   if(S.day.n>=3)el(g,'rect',{x:x0-14,y:y[S.day.a]-7,width:dx*(L-1)+28,height:y[S.day.a+S.day.n-1]-y[S.day.a]+14,rx:6,fill:'var(--band)'});
   const ends=S.lanes.map(()=>[-1,0]);c.forEach((x,i)=>{const e=ends[x.lane];if(e[0]<0)e[0]=i;e[1]=i});
   xs.forEach((x,i)=>el(g,'line',{x1:x,x2:x,y1:y[ends[i][0]],y2:y[ends[i][1]],stroke:col(i),'stroke-width':3,'stroke-opacity':.35}));
@@ -165,18 +223,17 @@ function layout(){
   let ly=-99;xs.forEach((x,i)=>el(g,'text',{class:'name',x:x+12,y:ly=Math.max(y[ends[i][0]]+5,i==xs.length-1&&!S.lanes[i].r?-99:ly+16)},cut(S.lanes[i].name,Math.floor((340-x)/8))));
   hi=el(g,'circle',{r:8,fill:'none',stroke:'var(--ink)','stroke-width':2,visibility:'hidden'});
   const H=y.at(-1)+30;g.setAttribute('height',H);g.setAttribute('viewBox',`0 0 ${w} ${H}`);
-  share(small);
   let end=0;$$('.beat').forEach(s=>{const t=Math.max(y[+s.dataset.at]-16,end);s.style.top=t+'px';end=t+s.offsetHeight+56});
   $('#line').style.height=Math.max(end,H+10)+'px';place();
 }
 function share(small){const s=$('.share');if(!s)return;s.replaceChildren();const m=Math.max(...S.lanes.map(l=>l.n));
   S.lanes.map((l,i)=>({...l,i})).sort((a,b)=>!a.r-!b.r||b.n-a.n).forEach(l=>{const bar=()=>{h(s,'div').style.cssText=`background:${col(l.i)};width:${l.n/m*100}%`};
     h(s,'span',small?l.name:cut(l.name,34));if(!small)bar();h(s,'b',fmt(l.n));if(small)bar()})}
-function drawHours(p){const n=S.hours,m=Math.max(...n),k=n.indexOf(m),H=150,w=20,s=el(p,'svg',{class:'chart',viewBox:'0 0 480 190',role:'img','aria-label':'Commits by hour: '+n.map((v,i)=>`${pad(i)}:00 ${v}`).join(', ')});
+function drawHours(p,marks){const n=S.hours,m=Math.max(...n),H=150,w=20,s=el(p,'svg',{class:'chart',viewBox:'0 0 480 190',role:'img','aria-label':'Commits by hour: '+n.map((v,i)=>`${pad(i)}:00 ${v}`).join(', ')});
   n.forEach((v,i)=>{const bh=v/m*H,x=i*w+1,t=H+20-bh,r=Math.min(4,bh);
     if(v)el(s,'path',{d:`M${x} ${H+20}V${t+r}q0 ${-r} ${r} ${-r}h${w-2-2*r}q${r} 0 ${r} ${r}V${H+20}z`,fill:'var(--l0)'});
     if(i%6==0||i==23)el(s,'text',{x:x+9,y:H+38,'text-anchor':'middle'},pad(i));
-    if(i==k)el(s,'text',{class:'v',x:x+9,y:t-6,'text-anchor':'middle'},fmt(v));
+    if(marks.includes(i))el(s,'text',{class:'v',x:x+9,y:t-6,'text-anchor':'middle'},fmt(v));
     const hit=el(s,'rect',{x:i*w,y:0,width:w,height:H+20,fill:'transparent'});
     hit.onpointermove=e=>tip(e.clientX,e.clientY,[plural(v,'commit'),`${pad(i)}:00 to ${pad(i)}:59`]);hit.onpointerleave=hideTip})}
 function table(){const t=$('#tbl');t.replaceChildren();const row=(v,head)=>{const r=t.insertRow();v.forEach((x,i)=>h(r,head||!i?'th':'td',typeof x=='number'?fmt(x):x))};
@@ -193,7 +250,7 @@ function tip(x,yy,lines){const t=$('#tip');t.replaceChildren();lines.forEach((l,
 function hideTip(){$('#tip').hidden=true;hi&&hi.setAttribute('visibility','hidden')}
 function point(e){const my=e.clientY-graph.getBoundingClientRect().top;let k=0,b=1e9;y.forEach((v,i)=>{const q=Math.abs(v-my);if(q<b){b=q;k=i}});
   if(b>14)return hideTip();const x=W.commits[k];hi.setAttribute('cx',xs[x.lane]);hi.setAttribute('cy',y[k]);hi.setAttribute('visibility','visible');
-  tip(e.clientX,e.clientY,[x.msg||'(no message)',S.short(x.repo),`${dm(x.t)}, ${hm(x.t)}`])}
+  tip(e.clientX,e.clientY,[hidden?`Commit ${fmt(k+1)}`:x.msg||'(no message)',hidden?S.short(x.repo):x.repo,`${dm(x.t)}, ${hm(x.t)}`])}
 
 /* ---------- page flow: the address holds #username/year ---------- */
 const hint=$('#status').textContent;let job=null;
