@@ -101,7 +101,7 @@ fieldset i{border:2px solid currentColor;border-radius:3px;margin:auto 0}fieldse
 fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-visible){outline:3px solid var(--l0);outline-offset:3px}
 .anon{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-weight:600;cursor:pointer;min-height:32px}.anon input{width:20px;height:20px;margin:0;accent-color:var(--ink);flex:none;cursor:pointer}
 .do{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px}.do .main{grid-column:1/-1}.do:has(#gif:not([hidden])) .main{grid-column:auto}
-#shared{min-height:3em;margin:12px 0 0;font-size:1rem}#shared:empty{min-height:0;margin:0}.safe{font-size:.95rem;color:var(--soft);margin:12px 0 16px}
+#shared{min-height:3em;margin:12px 0 0;font-size:1rem}#shared:empty{min-height:0;margin:0}#shut{margin-top:16px}#gifnote:not([hidden])+#shut{margin-top:0}.safe{font-size:.95rem;color:var(--soft);margin:12px 0 16px}
 .view{min-width:0;display:grid;justify-items:center}
 #stage{--r:.5625;--h:min(620px,calc(100dvh - 88px));--cw:78cqw;width:min(100%,calc(var(--h)*var(--r)));aspect-ratio:var(--r);container-type:size;display:grid;place-items:center;background:var(--l0);border-radius:8px;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage.held{cursor:grabbing}#card{width:var(--cw);position:relative;transform-style:preserve-3d;will-change:transform}
@@ -156,17 +156,16 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 <label class="anon" id="facerow" hidden><input type="checkbox" id="face" checked>Show profile picture</label>
 <div class="do"><button id="save" class="main" type="button">Save image</button><button id="gif" type="button" hidden>Save GIF</button></div>
 <p id="shared" role="status"></p>
-<p class="safe" id="gifnote" hidden>Drag or swipe the card to turn it, tap to flip it.<span id="still" hidden> Instagram may show a GIF as a still picture.</span></p>
-<p class="safe">The image shows no repo names or commit messages.</p>
+<p class="safe" id="gifnote" hidden>Drag or swipe the card to turn it, tap to flip it.</p>
 <button id="shut" type="button">Close</button>
 </div>
 </dialog>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="config.js?v=15"></script>
-<script src="signin.js?v=15" defer></script>
-<script src="wrap.js?v=15" defer></script>
-<script src="share.js?v=15" defer></script>
-<script src="card.js?v=15" defer></script>
-<script src="video.js?v=15" defer></script>
+<script src="config.js?v=16"></script>
+<script src="signin.js?v=16" defer></script>
+<script src="wrap.js?v=16" defer></script>
+<script src="share.js?v=16" defer></script>
+<script src="card.js?v=16" defer></script>
+<script src="video.js?v=16" defer></script>
 </body>
 </html>

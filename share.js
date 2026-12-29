@@ -100,13 +100,12 @@ async function make(){
   if(live){
     const faces=deal(size),told=(b,t)=>k=>{b.textContent=`${t}, ${Math.round(k*100)}%`};
     const setup=await videoSetup(size);if(!current())return;
-    $('#still').hidden=!!setup;
     if(setup)try{blob=await makeVideo(size,faces,setup,current,told(go,'Making the video'))}catch(e){console.error(e)}
     if(!current())return;
     // A GIF takes time and most people want the video, so only make one when asked.
     if(blob)gif=async()=>{const b=await makeGif(size,faces,current,told($('#gif'),'Making it'));return b&&wrapFile(b,size)};
     // This browser can't make a video: offer the GIF instead.
-    else{$('#still').hidden=false;try{blob=await makeGif(size,faces,current,told(go,'Making the GIF'))}catch(e){console.error(e)}}
+    else try{blob=await makeGif(size,faces,current,told(go,'Making the GIF'))}catch(e){console.error(e)}
   }else blob=await new Promise(ok=>paint(size).toBlob(ok,'image/png'));
   if(!current())return;
   if(!blob){go.textContent='Save';return note(`The ${live?'card':'image'} couldn’t be saved in this browser. Try another one.`)}
