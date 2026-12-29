@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://year-in-commits-signin.fahmifashaa.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src blob:; connect-src https://api.github.com https://year-in-commits-signin.fahmifashaa.workers.dev; base-uri 'none'; form-action 'none'">
 <meta name="description" content="See a year of anyone’s public GitHub commits, one dot per commit.">
 <title>A year in commits</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -87,6 +87,21 @@ select option{color:#14204a;background:#fff;font-size:1rem}
 .scale{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;margin-top:12px;font-size:.95rem;color:var(--soft)}
 .steps{display:flex;align-items:center;gap:5px}.steps i{width:12px;height:12px;border-radius:50%}
 .steps i:nth-child(1){background:var(--d0);margin-left:4px}.steps i:nth-child(2){background:var(--d1)}.steps i:nth-child(3){background:var(--d2)}.steps i:nth-child(4){background:var(--d3)}.steps i:nth-child(5){background:var(--d4);margin-right:4px}
+button.main{background:var(--ink);color:var(--ground)}button:disabled{opacity:.45;cursor:default}
+header .main{margin-top:32px}
+#share{border:0;border-radius:16px;padding:28px;background:var(--ground);color:var(--ink);width:min(820px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto}
+#share[open]{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:center}
+#share::backdrop{background:rgb(8 13 34/.7)}
+#preview{display:block;justify-self:center;width:auto;height:auto;max-width:100%;max-height:min(620px,calc(100dvh - 88px));border-radius:8px;outline:1px solid var(--rule)}
+#share h2{font-weight:900;font-size:2rem;line-height:1;letter-spacing:-.03em;margin:0 0 20px}
+fieldset{border:0;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}legend{padding:0;margin:0 0 8px;font-weight:600}
+fieldset label{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;height:92px;padding:12px 4px 8px;border:2px solid var(--rule);border-radius:8px;cursor:pointer;position:relative}
+fieldset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+fieldset i{border:2px solid currentColor;border-radius:3px;margin:auto 0}fieldset span{font-size:.9rem;font-weight:600;line-height:1.15;text-align:center}fieldset small{display:block;font-weight:400;font-size:.8rem;color:var(--soft)}
+fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-visible){outline:3px solid var(--l0);outline-offset:3px}
+.do{display:grid;grid-template-columns:1fr 1fr;gap:10px}.do .main{grid-column:1/-1}
+#shared{min-height:3em;margin:12px 0 0;font-size:1rem}#shared:empty{min-height:0;margin:0}.safe{font-size:.95rem;color:var(--soft);margin:12px 0 16px}
+@media(max-width:760px){#share{padding:20px}#share[open]{grid-template-columns:minmax(0,1fr);gap:20px}#preview{max-height:37dvh}}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .beat h2,.msgs span,.share span{overflow-wrap:anywhere}
 </style>
@@ -104,14 +119,31 @@ select option{color:#14204a;background:#fff;font-size:1rem}
 <p id="status" role="status">Works for anyone’s public commits, read straight from GitHub. Most accounts take a few seconds, very busy ones a few minutes.</p>
 </section>
 <div id="wrap" hidden>
-<header><h1 id="title" tabindex="-1"></h1><div id="days"><svg id="grid" role="img"></svg><div class="scale"><span>Each dot is a day</span><span class="steps" aria-hidden="true">Less<i></i><i></i><i></i><i></i><i></i>More</span></div></div><p id="intro"></p><ul class="key"><li><i></i>Commit</li><li><i class="m"></i>Merge</li></ul></header>
+<header><h1 id="title" tabindex="-1"></h1><div id="days"><svg id="grid" role="img"></svg><div class="scale"><span>Each dot is a day</span><span class="steps" aria-hidden="true">Less<i></i><i></i><i></i><i></i><i></i>More</span></div></div><p id="intro"></p><ul class="key"><li><i></i>Commit</li><li><i class="m"></i>Merge</li></ul><button id="open" class="main" type="button">Share your year</button></header>
 <main id="line"></main>
 <footer><details><summary>Commits by month and repo</summary><div class="scroll"><table id="tbl"></table></div></details><p id="note"></p></footer>
 </div>
 </div>
+<dialog id="share" aria-labelledby="sharing">
+<img id="preview" alt="">
+<div class="side">
+<h2 id="sharing">Share your year</h2>
+<fieldset><legend>Size</legend>
+<label><input type="radio" name="size" value="story" checked><i style="width:18px;height:32px"></i><span>Story<small>9:16</small></span></label>
+<label><input type="radio" name="size" value="post"><i style="width:24px;height:30px"></i><span>Post<small>4:5</small></span></label>
+<label><input type="radio" name="size" value="square"><i style="width:26px;height:26px"></i><span>Square<small>1:1</small></span></label>
+<label><input type="radio" name="size" value="wide"><i style="width:32px;height:18px"></i><span>Wide<small>16:9</small></span></label>
+</fieldset>
+<div class="do"><button id="save" class="main" type="button">Save image</button><button id="insta" type="button">Instagram</button><button id="threads" type="button">Threads</button></div>
+<p id="shared" role="status"></p>
+<p class="safe">The image shows no repo names or commit messages.</p>
+<button id="shut" type="button">Close</button>
+</div>
+</dialog>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="config.js?v=5"></script>
-<script src="signin.js?v=5" defer></script>
-<script src="wrap.js?v=5" defer></script>
+<script src="config.js?v=6"></script>
+<script src="signin.js?v=6" defer></script>
+<script src="wrap.js?v=6" defer></script>
+<script src="share.js?v=6" defer></script>
 </body>
 </html>

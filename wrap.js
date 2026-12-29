@@ -197,11 +197,11 @@ function show(w,again){
     if(b.phrases){const u=h(s,'ul',null,'msgs');b.phrases.forEach(([m,k])=>{const li=h(u,'li');h(li,'span',cut(m,70));h(li,'b',k==1?'once':k==2?'twice':`${k} times`)})}
     if(b.hours)drawHours(s,b.hours);
     if(b.share)h(s,'div',null,'share');
-    if(b.end){const a=h(s,'div',null,'acts'),k=w.mine?{}:h(a,'button','Copy link'),m=h(a,'button','Make another');
+    if(b.end){const a=h(s,'div',null,'acts'),z=h(a,'button','Share your year','main'),k=w.mine?{}:h(a,'button','Copy link'),m=h(a,'button','Make another');
       const v=h(a,'button',hidden?'Show repo names and messages':'Hide repo names and messages');v.setAttribute('aria-pressed',hidden);
       v.onclick=()=>{const was=v.getBoundingClientRect().top;hidden=!hidden;show(W,1);const again=$('.acts [aria-pressed]');scrollBy(0,again.getBoundingClientRect().top-was);again.focus({preventScroll:true})};
       k.onclick=async()=>{try{await navigator.clipboard.writeText(location.href);k.textContent='Link copied'}catch{k.textContent='Copy it from the address bar'}};
-      m.onclick=()=>{location.hash=''}}
+      z.onclick=()=>openShare();m.onclick=()=>{location.hash=''}}
   }
   table();width=innerWidth;layout();if(!again){scrollTo(0,0);$('#title').focus({preventScroll:true})}
 }
@@ -226,13 +226,14 @@ function layout(){
   let end=0;$$('.beat').forEach(s=>{const t=Math.max(y[+s.dataset.at]-16,end);s.style.top=t+'px';end=t+s.offsetHeight+56});
   $('#line').style.height=Math.max(end,H+10)+'px';place();
 }
+// Four shades split this person's active days into quarters, so quiet years still show a shape.
+function shader(by){const v=[...by.values()].sort((a,b)=>a-b),max=v.at(-1),cuts=[.25,.5,.75].map(f=>v[Math.floor((v.length-1)*f)]);
+  return k=>!k?0:max<=4?k:1+cuts.filter(c=>k>c).length}
 // The year as a grid of days, a column per week starting on Sunday, like GitHub's own.
 function year(){
   const g=$('#grid'),w=g.parentNode.clientWidth,small=w<600,jan=Date.UTC(W.year,0,1)/dayMs,n=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay();
   const cols=Math.ceil((off+n)/7),x0=small?0:40,y0=24,q=(w-x0)/cols,by=count(W.commits,dayOf),now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/dayMs;
-  // Four shades split this person's active days into quarters, so quiet years still show a shape.
-  const v=[...by.values()].sort((a,b)=>a-b),max=v.at(-1),cuts=[.25,.5,.75].map(f=>v[Math.floor((v.length-1)*f)]);
-  const shade=k=>!k?0:max<=4?k:1+cuts.filter(c=>k>c).length;
+  const shade=shader(by),max=Math.max(...by.values());
   g.replaceChildren();g.setAttribute('viewBox',`0 0 ${w} ${y0+q*7}`);g.setAttribute('height',y0+q*7);
   g.setAttribute('aria-label',`${plural(by.size,'day')} with a commit in ${W.year}, one dot per day. The busiest had ${fmt(max)}.`);
   if(!small)[1,3,5].forEach(d=>el(g,'text',{x:0,y:y0+q*(d+.5)+4},DAY[d].slice(0,3)));
