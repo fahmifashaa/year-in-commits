@@ -74,7 +74,7 @@ async function read(user,year,signal,progress){
       const j=next||await ask(scope,from,p);next=null;
       partial=partial||j.incomplete_results;
       for(const i of j.items){last=i.commit.author.date;if(i.author&&i.author.login.toLowerCase()==login.toLowerCase())keep(i)}
-      rows=Math.min(total,rows+j.items.length);progress(rows,total);
+      rows=Math.min(total,rows+j.items.length);progress(rows,total,0,seen.values());
       if(j.items.length<PAGE)break;
       full=p==10;
     }
@@ -185,7 +185,7 @@ let W=null,S=null,y=[],xs=[],hi=null,graph=null,width=0;
 function show(w,again){
   if(!again)hidden=false;
   W=w;S=study(w);const n=w.commits.length;
-  $('#start').hidden=true;$('#wrap').hidden=false;
+  load=null;$('#start').hidden=true;$('#wrap').hidden=false;$('#wrap').classList.remove('wait');
   document.title=`${w.login}: ${w.year} in ${plural(n,'commit')}`;$('#title').textContent=`${w.year} in ${plural(n,'commit')}`;
   $('#intro').textContent=`Every dot below is one of ${w.mine?'yours':`your public commits${w.own?' to your own repos':''}`}, ${w.name||w.login}, in the order you made it. The busier the month, the longer it takes to scroll past.`;
   $('#note').textContent=w.mine?`Counts cover your commits on each repo’s default branch, merges included, in public repos and the private ones you chose. Times are in your current time zone. This wrap exists only in this tab: reloading or sharing the address shows public commits only.${w.partial?' Some repos couldn’t be read, so some commits may be missing.':''}`:`Counts cover public commits GitHub credits to @${w.login} on each repo’s default branch, merges included. A commit found in several repos counts once, for the oldest one.${w.own?` There were too many results to read them all, so this covers only repos @${w.login} owns.`:''} Times are as recorded in each commit.`+(w.partial?' GitHub returned an incomplete list this time, so some commits may be missing.':'');
@@ -230,15 +230,19 @@ function layout(){
 function shader(by){const v=[...by.values()].sort((a,b)=>a-b),max=v.at(-1),cuts=[.25,.5,.75].map(f=>v[Math.floor((v.length-1)*f)]);
   return k=>!k?0:max<=4?k:1+cuts.filter(c=>k>c).length}
 // The year as a grid of days, a column per week starting on Sunday, like GitHub's own.
-function year(){
-  const g=$('#grid'),w=g.parentNode.clientWidth,small=w<600,jan=Date.UTC(W.year,0,1)/dayMs,n=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay();
-  const cols=Math.ceil((off+n)/7),x0=small?0:40,y0=24,q=(w-x0)/cols,by=count(W.commits,dayOf),now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/dayMs;
+function year(yr=W.year,by=count(W.commits,dayOf),live=false){
+  const g=$('#grid'),w=g.parentNode.clientWidth,small=w<600,jan=Date.UTC(yr,0,1)/dayMs,n=Date.UTC(yr+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay();
+  const cols=Math.ceil((off+n)/7),x0=small?0:40,y0=24,q=(w-x0)/cols,now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/dayMs;
   const shade=shader(by),max=Math.max(...by.values());
   g.replaceChildren();g.setAttribute('viewBox',`0 0 ${w} ${y0+q*7}`);g.setAttribute('height',y0+q*7);
-  g.setAttribute('aria-label',`${plural(by.size,'day')} with a commit in ${W.year}, one dot per day. The busiest had ${fmt(max)}.`);
+  g.setAttribute('aria-label',live?`The days of ${yr}, filling in as commits are read.`:`${plural(by.size,'day')} with a commit in ${yr}, one dot per day. The busiest had ${fmt(max)}.`);
   if(!small)[1,3,5].forEach(d=>el(g,'text',{x:0,y:y0+q*(d+.5)+4},DAY[d].slice(0,3)));
-  MON.forEach((m,i)=>el(g,'text',{x:x0+Math.ceil((off+Date.UTC(W.year,i,1)/dayMs-jan)/7)*q,y:12},m));
+  MON.forEach((m,i)=>el(g,'text',{x:x0+Math.ceil((off+Date.UTC(yr,i,1)/dayMs-jan)/7)*q,y:12},m));
   for(let i=0;i<n;i++){const k=by.get(jan+i)||0,c=(off+i)%7;el(g,'circle',{cx:x0+(Math.floor((off+i)/7)+.5)*q,cy:y0+(c+.5)*q,r:q*.4,fill:`var(--d${shade(k)})`,...(jan+i>today&&!k?{opacity:.4}:{})})}
+  if(live){
+    $$('#grid circle').forEach((c,i)=>{if(jan+i<=today)c.style.animationDelay=Math.floor((off+i)/7)*40+'ms';else c.classList.add('later')});
+    g.onpointerleave=g.onpointermove=g.onclick=null;lightDays();return;
+  }
   const ring=el(g,'circle',{r:q*.5+1,fill:'none',stroke:'var(--ink)','stroke-width':2,visibility:'hidden'});
   const pick=e=>{const b=g.getBoundingClientRect(),c=Math.floor((e.clientX-b.left-x0)/q),d=Math.floor((e.clientY-b.top-y0)/q),i=c*7+d-off;
     return c>=0&&d>=0&&d<7&&i>=0&&i<n?{c,d,day:jan+i,k:by.get(jan+i)||0}:null};
@@ -277,27 +281,54 @@ function point(e){const my=e.clientY-graph.getBoundingClientRect().top;let k=0,b
 
 /* ---------- page flow: the address holds #username/year ---------- */
 const hint=$('#status').textContent;let job=null;
-function progress(done,total,wait){const s=$('#status'),bar=$('#bar');bar.hidden=!total;if(total)bar.firstChild.style.width=Math.min(100,done/total*100)+'%';
-  const base=total?`Read ${fmt(done)} of ${fmt(total)} search results.`:'Starting up.';
+// The result page opens straight away and fills in: the title counts up and days light up as commits are read.
+let load=null;
+function begin(user,yr){
+  W=null;load={yr,by:new Map(),n:0,at:0};
+  $('#start').hidden=true;$('#wrap').hidden=false;$('#wrap').classList.add('wait');
+  document.title=`${user}: reading ${yr}`;$('#told').textContent=`Finding @${user} on GitHub.`;bar(null);
+  const t=$('#title');t.textContent=`${yr} in `;h(t,'span',null,'blank').setAttribute('aria-hidden','true');t.append(' commits');
+  const main=$('#line');main.replaceChildren();main.style.height='auto';
+  const g=h(main,'div',null,'ghost');g.setAttribute('aria-hidden','true');h(g,'div',null,'rail');
+  const list=h(g,'div');for(let i=0;i<3;i++){const b=h(list,'div');h(b,'i');h(b,'i');h(b,'i')}
+  year(yr,load.by,true);scrollTo(0,0);t.focus({preventScroll:true});
+}
+function bar(part){const b=$('#bar');b.classList.toggle('any',part==null);b.firstChild.style.width=part==null?'':Math.min(100,part*100)+'%'}
+function lightDays(){
+  const shade=shader(load.by),jan=Date.UTC(load.yr,0,1)/dayMs;
+  $$('#grid circle').forEach((c,i)=>{const k=load.by.get(jan+i)||0;c.setAttribute('fill',`var(--d${shade(k)})`);c.classList.toggle('lit',!!k)});
+}
+function arrive(found){
+  const c=[...found].filter(x=>D(x.t).getUTCFullYear()==load.yr);if(c.length==load.n)return;
+  const mine=load,from=load.at,t0=performance.now();load.by=count(c,dayOf);load.n=c.length;lightDays();
+  const step=now=>{ // count up to the new total, unless a newer one has arrived
+    if(load!=mine||load.n!=c.length)return;const k=Math.min(1,(now-t0)/700);
+    load.at=Math.round(from+(c.length-from)*(1-(1-k)**3));$('#title').textContent=`${load.yr} in ${plural(load.at,'commit')}`;if(k<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+// Back to the form, with the name still filled in.
+function backToForm(){load=null;$('#wrap').hidden=true;$('#wrap').classList.remove('wait');$('#start').hidden=false}
+function progress(done,total,wait,found){const s=$('#told');bar(total?done/total:null);if(found)arrive(found);
+  const base=total?`Read ${fmt(done)} of ${fmt(total)} search results.`:s.textContent.startsWith('Finding')?s.textContent.split('. ')[0].replace(/\.?$/,'.'):'Starting up.';
   // Count down visually without announcing every second to screen readers.
   s.setAttribute('aria-live',wait?'off':'polite');const left=Math.round((total-done)/PAGE*PACE/6e4);
   s.textContent=wait?`${base} GitHub asked for a pause, so it continues in ${wait} s.`:left>=1?`${base} At least ${plural(left,'minute')} left, because GitHub limits how fast this can go.`:base}
 async function route(){
   job&&job.abort();job=null;hideTip();
   let m=null;try{m=decodeURIComponent(location.hash).match(/^#([a-z\d](?:[a-z\d_-]{0,38}))\/(\d{4})$/i)}catch{}
-  $('#wrap').hidden=true;$('#start').hidden=false;$('#bar').hidden=true;$('#status').textContent=hint;place();document.title='A year in commits';
+  backToForm();$('#status').textContent=hint;place();document.title='A year in commits';
   if(!m){W=null;return}
   const user=m[1],year=+m[2];$('#user').value=user;$('#year').value=year;
   if($('#year').value!=year){$('#year').value=years[0];$('#status').textContent=`Pick a year from ${years.at(-1)} to ${years[0]}.`;return}
   const key=`wrap2:${user.toLowerCase()}/${year}`;
   const mineToo=!!session&&session.login.toLowerCase()==user.toLowerCase();
   if(!mineToo)try{const hit=JSON.parse(sessionStorage.getItem(key));if(hit&&Date.now()-hit.saved<36e5)return show(hit.w)}catch{}
-  const mine=job=new AbortController();progress(0,0);
-  const say=(t,part)=>{if(job!=mine)return;$('#status').textContent=t;$('#bar').hidden=part==null;$('#bar').firstChild.style.width=(part||0)*100+'%'};
-  try{const w=mineToo?await readMine(year,mine.signal,say):await read(user,year,mine.signal,progress);if(job!=mine)return;
+  const mine=job=new AbortController();begin(user,year);
+  const say=(t,part,found)=>{if(job!=mine)return;$('#told').textContent=t;bar(part);if(found)arrive(found)};
+  try{const w=mineToo?await readMine(year,mine.signal,say):await read(user,year,mine.signal,(...a)=>{if(job==mine)progress(...a)});if(job!=mine)return;
     if(!mineToo)try{sessionStorage.setItem(key,JSON.stringify({saved:Date.now(),w}))}catch{}
     show(w)}
-  catch(e){if(e.name=='AbortError'||job!=mine)return;$('#bar').hidden=true;$('#status').setAttribute('aria-live','polite');
+  catch(e){if(e.name=='AbortError'||job!=mine)return;backToForm();document.title='A year in commits';
     $('#status').textContent=e instanceof Shown?e.message:'Something broke while drawing this wrap. Try again, or try another year.';if(!(e instanceof Shown))console.error(e);$('#user').focus()}
 }
 const years=[];for(let k=new Date().getFullYear();k>=2008;k--){years.push(k);const o=h($('#year'),'option',k);o.value=k}
@@ -306,7 +337,8 @@ $('#form').addEventListener('submit',e=>{e.preventDefault();
   if(!/^[a-z\d][a-z\d_-]{0,38}$/i.test(u)){$('#status').textContent='GitHub usernames use only letters, numbers, hyphens and underscores.';return}
   const next=`#${u}/${$('#year').value}`;location.hash==next?route():location.hash=next});
 addEventListener('hashchange',route);addEventListener('scroll',place,{passive:true});
-addEventListener('resize',()=>{if(W&&!$('#wrap').hidden&&innerWidth!=width){width=innerWidth;layout()}});
+$('#stop').onclick=()=>{job&&job.abort();job=null;backToForm();$('#user').focus();location.hash=''};
+addEventListener('resize',()=>{if(load&&innerWidth!=width){width=innerWidth;year(load.yr,load.by,true)}else if(W&&!$('#wrap').hidden&&innerWidth!=width){width=innerWidth;layout()}});
 document.fonts.ready.then(()=>{if(W&&!$('#wrap').hidden)layout()});
 account();
 route().then(finishSignIn);

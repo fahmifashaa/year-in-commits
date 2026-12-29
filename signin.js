@@ -93,7 +93,7 @@ async function readMine(year,signal,say){
       if(hist&&hist.pageInfo.hasNextPage)todo.push({id:x.id,after:hist.pageInfo.endCursor});else open.delete(x.id)});
   };
   while(todo.length){
-    say(`Read ${plural(seen.size,'commit')}. Checked ${total-open.size} of ${plural(total,'repo')}.`,total?(total-open.size)/total:0);
+    say(`Read ${plural(seen.size,'commit')}. Checked ${total-open.size} of ${plural(total,'repo')}.`,total?(total-open.size)/total:0,seen.values());
     const set=todo.splice(0,8);
     try{await ask(set)}
     catch(e){if(e instanceof Shown||e.name=='AbortError')throw e;
