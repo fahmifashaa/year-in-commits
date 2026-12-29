@@ -3,6 +3,9 @@
 const SIZES={story:[1080,1920],post:[1080,1350],square:[1080,1080],wide:[1920,1080]};
 const box=$('#share'),phone=matchMedia('(hover:none) and (pointer:coarse)').matches;
 let made=null,turn=0; // the finished image, and which request it belongs to
+// Hiding the account also drops this site's address when that address contains the same name.
+const anon=()=>$('#anon').checked,site=()=>location.host+location.pathname.replace(/\/(index\.html)?$/,'');
+const named=()=>site().toLowerCase().includes(W.login.toLowerCase());
 const note=t=>{$('#shared').textContent=t};
 
 function lines(){
@@ -32,7 +35,7 @@ function paint(size){
   const jan=Date.UTC(W.year,0,1)/dayMs,days=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay(),weeks=Math.ceil((off+days)/7);
   // On tall images the year is split in two, so that each day stays big enough to see on a phone.
   const per=wide?weeks:27,q=iw/per,label=wide?34:size=='square'?38:44,bands=Math.ceil(weeks/per),bandGap=size=='square'?22:34,gridH=bands*(label+q*7)+(bands-1)*bandGap;
-  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,foot=30,area=bottom-top;
+  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,who=anon()?'':'github.com/'+W.login,from=anon()&&named()?'':site(),foot=who||from?30:0,area=bottom-top;
   const min=34,columns=wide?2:1,said=lines(),room=Math.floor((area-titleH-gridH-foot-min*3)/row),tell=said.slice(0,Math.max(2,Math.min(5,room*columns)));
   const deep=Math.ceil(tell.length/columns),listH=deep*row,gap=(area-titleH-gridH-listH-foot)/3;
 
@@ -51,22 +54,23 @@ function paint(size){
   x.strokeStyle=v('l0');x.lineWidth=6;x.globalAlpha=.35;for(let i=0;i<tell.length;i+=deep){x.beginPath();x.moveTo(left(i)+12,mid(i));x.lineTo(left(i)+12,mid(Math.min(i+deep,tell.length)-1));x.stroke()}x.globalAlpha=1;
   tell.forEach((t,i)=>{x.fillStyle=v('l0');x.beginPath();x.arc(left(i)+12,mid(i),12,0,7);x.fill();x.fillStyle=v('ink');const p=fit(t,900,text,iw/columns-60);x.fillText(t,left(i)+50,mid(i)+p*.35)});
 
-  const who='github.com/'+W.login,site=location.host+location.pathname.replace(/\/(index\.html)?$/,'');
-  font(600,foot);const both=x.measureText(who+site).width+40,fp=Math.min(foot,Math.floor(foot*iw/both));font(600,fp);
-  x.fillStyle=v('ink');x.fillText(who,side,bottom);x.fillStyle=v('soft');x.textAlign='right';x.fillText(site,w-side,bottom);
+  if(foot){
+    font(600,foot);const both=x.measureText(who+from).width+40,fp=Math.min(foot,Math.floor(foot*iw/both));font(600,fp);
+    x.fillStyle=v('ink');x.fillText(who,side,bottom);x.fillStyle=v('soft');if(who)x.textAlign='right';x.fillText(from,who?w-side:side,bottom);
+  }
   return cv;
 }
 async function make(){
-  const mine=++turn,size=$('#share input:checked').value,img=$('#preview'),[w,H]=SIZES[size];
+  const mine=++turn,size=$('#share [name=size]:checked').value,img=$('#preview'),[w,H]=SIZES[size];
   made=null;$$('#share .do button').forEach(b=>b.disabled=true);
   await Promise.all([600,900].map(k=>document.fonts.load(`${k} 40px Overpass`))).catch(()=>{});
   const blob=await new Promise(ok=>paint(size).toBlob(ok,'image/png'));
   if(mine!=turn)return;
   if(!blob)return note('The image couldn’t be made in this browser. Try another one.');
-  made=new File([blob],`${W.login}-${W.year}-${size}.png`,{type:'image/png'});
+  made=new File([blob],`${anon()?'year-in-commits':W.login}-${W.year}-${size}.png`,{type:'image/png'});
   if(img.src)URL.revokeObjectURL(img.src);
   img.src=URL.createObjectURL(blob);img.width=w;img.height=H;
-  img.alt=`${W.year} in ${plural(W.commits.length,'commit')}, by ${W.login}. ${lines().join('. ')}.`;
+  img.alt=`${W.year} in ${plural(W.commits.length,'commit')}${anon()?'':`, by ${W.login}`}. ${lines().join('. ')}.`;
   $$('#share .do button').forEach(b=>b.disabled=false);
 }
 function save(){
@@ -86,7 +90,9 @@ $('#save').onclick=()=>{save();note(phone?'Saved. If it isn’t in your photos, 
 $('#insta').onclick=()=>send('Instagram',()=>{save();visit('https://www.instagram.com/');note('Image saved. In Instagram, choose Create and add it.')});
 $('#threads').onclick=()=>send('Threads',()=>{save();
   // A signed-in wrap can't be opened by link, so point to the start page instead.
-  visit('https://www.threads.com/intent/post?'+new URLSearchParams({text:`${W.year} in ${plural(W.commits.length,'commit')}`,url:W.mine?here():here()+location.hash}));note('Image saved. Add it to the post that just opened in Threads.')});
+  const post={text:`${W.year} in ${plural(W.commits.length,'commit')}`};
+  if(!anon())post.url=W.mine?here():here()+location.hash;else if(!named())post.url=here();
+  visit('https://www.threads.com/intent/post?'+new URLSearchParams(post));note('Image saved. Add it to the post that just opened in Threads.')});
 $$('#share input').forEach(i=>i.onchange=()=>{note('');make()});
 $('#shut').onclick=()=>box.close();
 box.onclick=e=>{if(e.target==box)box.close()};
