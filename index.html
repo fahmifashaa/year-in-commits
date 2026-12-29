@@ -65,9 +65,16 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-alig
 form{font-weight:900;font-size:clamp(1.5rem,4.6vw,3.2rem);line-height:1.2;letter-spacing:-.03em;margin:0 0 32px}
 .line{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px}
 .line label{color:var(--soft)}
-input,select{font:inherit;letter-spacing:inherit;color:var(--ink);background:none;border:0;border-bottom:4px solid var(--ink);border-radius:0;padding:4px 0 0;margin:0}
+input,.drop>button{font:inherit;letter-spacing:inherit;color:var(--ink);background:none;border:0;border-bottom:4px solid var(--ink);border-radius:0;padding:4px 0 0;margin:0}
 input{width:min(9.5em,100%);min-width:0}input::placeholder{color:var(--soft);opacity:.6}
-select option{color:#14204a;background:#fff;font-size:1rem}
+.drop{position:relative;display:inline-block}.drop>button{display:flex;align-items:center;gap:.3em;font-variant-numeric:tabular-nums;cursor:pointer}
+.drop>button::after{content:"";width:.24em;height:.24em;margin:-.2em .1em 0 0;border:solid;border-width:0 .08em .08em 0;transform:rotate(45deg)}.drop>button[aria-expanded=true]::after{transform:translateY(.13em) rotate(225deg)}
+.drop ul{position:absolute;z-index:3;left:0;top:calc(100% + 10px);min-width:max(100%,132px);margin:0;padding:8px;list-style:none;overflow:auto;overscroll-behavior:contain;background:var(--plate);color:var(--plate-ink);border-radius:8px;font-size:1.15rem;font-weight:600;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--plate-ink) 40%,transparent) transparent}
+.drop.up ul{top:auto;bottom:calc(100% + 10px)}
+.drop li{display:flex;align-items:center;gap:10px;min-height:42px;padding:3px 16px 0 10px;border-radius:6px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.drop li::before{content:"";width:10px;height:10px;margin-top:-3px;border-radius:50%;flex:none}.drop li[aria-selected=true]::before{background:var(--l0)}
+.drop li.at{background:color-mix(in srgb,var(--plate-ink) 15%,transparent)}
+@media(forced-colors:active){.drop ul{border:1px solid}.drop li.at{outline:2px solid Highlight}.drop li[aria-selected=true]::before{background:Highlight;forced-color-adjust:none}}
 .go{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px;margin:0 0 24px}
 .go>button{font-size:1.15rem;background:var(--ink);color:var(--ground)}
 #status{min-height:3.2em;font-size:1.1rem;color:var(--ink);max-width:36em}
@@ -130,7 +137,7 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 <h1>A year in commits</h1>
 <form id="form">
 <div class="line"><label for="user">github.com/</label><input id="user" placeholder="username" required maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
-<div class="line"><label for="year">in</label><select id="year"></select></div>
+<div class="line"><label for="year">in</label><button id="year" type="button"></button></div>
 </form>
 <div class="go"><button form="form">Make the wrap</button><div id="account" hidden></div></div>
 <p id="status" role="status">Works for anyone’s public commits, read straight from GitHub. Most accounts take a few seconds, very busy ones a few minutes.</p>
@@ -164,11 +171,12 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 </div>
 </dialog>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="config.js?v=19"></script>
-<script src="signin.js?v=19" defer></script>
-<script src="wrap.js?v=19" defer></script>
-<script src="share.js?v=19" defer></script>
-<script src="card.js?v=19" defer></script>
-<script src="video.js?v=19" defer></script>
+<script src="config.js?v=20"></script>
+<script src="dropdown.js?v=20" defer></script>
+<script src="signin.js?v=20" defer></script>
+<script src="wrap.js?v=20" defer></script>
+<script src="share.js?v=20" defer></script>
+<script src="card.js?v=20" defer></script>
+<script src="video.js?v=20" defer></script>
 </body>
 </html>

@@ -339,7 +339,8 @@ async function route(){
   catch(e){if(e.name=='AbortError'||job!=mine)return;backToForm();document.title='A year in commits';
     $('#status').textContent=e instanceof Shown?e.message:'Something broke while drawing this wrap. Try again, or try another year.';if(!(e instanceof Shown))console.error(e);$('#user').focus()}
 }
-const years=[];for(let k=new Date().getFullYear();k>=2008;k--){years.push(k);const o=h($('#year'),'option',k);o.value=k}
+const years=[];for(let k=new Date().getFullYear();k>=2008;k--)years.push(k);
+dropdown($('#year'),years);
 $('#form').addEventListener('submit',e=>{e.preventDefault();
   const u=$('#user').value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i,'').replace(/^@/,'').replace(/\/.*$/,'');
   if(!/^[a-z\d][a-z\d_-]{0,38}$/i.test(u)){$('#status').textContent='GitHub usernames use only letters, numbers, hyphens and underscores, up to 39 of them.';return}
