@@ -121,7 +121,7 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 @media(max-width:760px){.ghost{gap:18px}.ghost .rail{background-position:-24px 0}}
 @media(prefers-reduced-motion:reduce){.wait *{animation:none!important;transition:none!important}}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
-.beat h2,.msgs span,.share span{overflow-wrap:anywhere}
+.beat h2,.msgs span,.share span,.page p{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -129,7 +129,7 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 <section class="start" id="start">
 <h1>A year in commits</h1>
 <form id="form">
-<div class="line"><label for="user">github.com/</label><input id="user" placeholder="username" required maxlength="39" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+<div class="line"><label for="user">github.com/</label><input id="user" placeholder="username" required maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
 <div class="line"><label for="year">in</label><select id="year"></select></div>
 </form>
 <div class="go"><button form="form">Make the wrap</button><div id="account" hidden></div></div>
@@ -164,11 +164,11 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 </div>
 </dialog>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="config.js?v=18"></script>
-<script src="signin.js?v=18" defer></script>
-<script src="wrap.js?v=18" defer></script>
-<script src="share.js?v=18" defer></script>
-<script src="card.js?v=18" defer></script>
-<script src="video.js?v=18" defer></script>
+<script src="config.js?v=19"></script>
+<script src="signin.js?v=19" defer></script>
+<script src="wrap.js?v=19" defer></script>
+<script src="share.js?v=19" defer></script>
+<script src="card.js?v=19" defer></script>
+<script src="video.js?v=19" defer></script>
 </body>
 </html>

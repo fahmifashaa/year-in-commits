@@ -306,8 +306,16 @@ function arrive(found){
     load.at=Math.round(from+(c.length-from)*(1-(1-k)**3));$('#title').textContent=`${load.yr} in ${plural(load.at,'commit')}`;if(k<1)requestAnimationFrame(step)};
   requestAnimationFrame(step);
 }
+// A long name widens its box, then takes a line of its own, then gets smaller, so that all of it can be read.
+function fitUser(){
+  const u=$('#user'),line=u.parentNode,full=line.clientWidth;if(!full)return;
+  u.style.width=u.style.fontSize='';if(u.scrollWidth<=u.clientWidth)return;
+  const need=u.scrollWidth+4,px=parseFloat(getComputedStyle(u).fontSize);
+  if(need<=full){u.style.width=need+'px';return}
+  u.style.width='100%';u.style.fontSize=Math.max(16,Math.floor(px*full/need))+'px';
+}
 // Back to the form, with the name still filled in.
-function backToForm(){load=null;$('#wrap').hidden=true;$('#wrap').classList.remove('wait');$('#start').hidden=false}
+function backToForm(){load=null;$('#wrap').hidden=true;$('#wrap').classList.remove('wait');$('#start').hidden=false;fitUser()}
 function progress(done,total,wait,found){const s=$('#told');bar(total?done/total:null);if(found)arrive(found);
   const base=total?`Read ${fmt(done)} of ${fmt(total)} search results.`:s.textContent.startsWith('Finding')?s.textContent.split('. ')[0].replace(/\.?$/,'.'):'Starting up.';
   // Count down visually without announcing every second to screen readers.
@@ -318,7 +326,7 @@ async function route(){
   let m=null;try{m=decodeURIComponent(location.hash).match(/^#([a-z\d](?:[a-z\d_-]{0,38}))\/(\d{4})$/i)}catch{}
   backToForm();$('#status').textContent=hint;place();document.title='A year in commits';
   if(!m){W=null;return}
-  const user=m[1],year=+m[2];$('#user').value=user;$('#year').value=year;
+  const user=m[1],year=+m[2];$('#user').value=user;$('#year').value=year;fitUser();
   if($('#year').value!=year){$('#year').value=years[0];$('#status').textContent=`Pick a year from ${years.at(-1)} to ${years[0]}.`;return}
   const key=`wrap2:${user.toLowerCase()}/${year}`;
   const mineToo=!!session&&session.login.toLowerCase()==user.toLowerCase();
@@ -334,11 +342,12 @@ async function route(){
 const years=[];for(let k=new Date().getFullYear();k>=2008;k--){years.push(k);const o=h($('#year'),'option',k);o.value=k}
 $('#form').addEventListener('submit',e=>{e.preventDefault();
   const u=$('#user').value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i,'').replace(/^@/,'').replace(/\/.*$/,'');
-  if(!/^[a-z\d][a-z\d_-]{0,38}$/i.test(u)){$('#status').textContent='GitHub usernames use only letters, numbers, hyphens and underscores.';return}
+  if(!/^[a-z\d][a-z\d_-]{0,38}$/i.test(u)){$('#status').textContent='GitHub usernames use only letters, numbers, hyphens and underscores, up to 39 of them.';return}
   const next=`#${u}/${$('#year').value}`;location.hash==next?route():location.hash=next});
+$('#user').addEventListener('input',fitUser);
 addEventListener('hashchange',route);addEventListener('scroll',place,{passive:true});
 $('#stop').onclick=()=>{job&&job.abort();job=null;backToForm();$('#user').focus();location.hash=''};
-addEventListener('resize',()=>{if(load&&innerWidth!=width){width=innerWidth;year(load.yr,load.by,true)}else if(W&&!$('#wrap').hidden&&innerWidth!=width){width=innerWidth;layout()}});
-document.fonts.ready.then(()=>{if(W&&!$('#wrap').hidden)layout()});
+addEventListener('resize',()=>{fitUser();if(load&&innerWidth!=width){width=innerWidth;year(load.yr,load.by,true)}else if(W&&!$('#wrap').hidden&&innerWidth!=width){width=innerWidth;layout()}});
+document.fonts.ready.then(()=>{fitUser();if(W&&!$('#wrap').hidden)layout()});
 account();
 route().then(finishSignIn);

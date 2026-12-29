@@ -37,9 +37,9 @@ function paint(size){
   const jan=Date.UTC(W.year,0,1)/dayMs,days=Date.UTC(W.year+1,0,1)/dayMs-jan,off=D(jan*dayMs).getUTCDay(),weeks=Math.ceil((off+days)/7);
   // On tall images the year is split in two, so that each day stays big enough to see on a phone.
   const per=wide?weeks:27,q=iw/per,label=wide?34:size=='square'?38:44,bands=Math.ceil(weeks/per),bandGap=size=='square'?22:34,gridH=bands*(label+q*7)+(bands-1)*bandGap;
-  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,who=anon()?'':'github.com/'+W.login,from='Make yours at: '+site(),area=bottom-top;
-  // Both addresses share a line if they fit, and otherwise get one each.
-  font(600,30);const stack=!!who&&x.measureText(who+from).width+60>iw,foot=stack?72:30;
+  const row=story?84:wide?84:size=='post'?62:56,text=story?52:wide?52:size=='post'?42:36,url='github.com/'+W.login,from='Make yours at: '+site(),area=bottom-top;
+  // Both addresses share a line if they fit, and otherwise get one each. A name too wide even for that becomes @name.
+  font(600,30);const who=anon()?'':x.measureText(url).width>iw?'@'+W.login:url,stack=!!who&&x.measureText(who+from).width+60>iw,foot=stack?72:30;
   const min=34,columns=wide?2:1,said=lines(),room=Math.floor((area-titleH-gridH-foot-min*3)/row),tell=said.slice(0,Math.max(2,Math.min(5,room*columns)));
   const deep=Math.ceil(tell.length/columns),listH=deep*row,gap=(area-titleH-gridH-listH-foot)/3;
 

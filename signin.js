@@ -33,7 +33,7 @@ async function finishSignIn(){
   try{
     const r=await service('/token',{code:q.get('code'),verifier:saved.verifier});if(!r.ok)throw 0;
     const{token}=await r.json(),me=await fetch(API+'/user',{headers:{Authorization:'Bearer '+token}});if(!me.ok)throw 0;
-    session={token,login:(await me.json()).login};$('#user').value=session.login;account();
+    session={token,login:(await me.json()).login};$('#user').value=session.login;fitUser();account();
     fail('Choose which private repos this page may read, then make the wrap.');
   }catch{session=null;account();fail('GitHub sign-in didn’t finish. Try signing in again.')}
 }
