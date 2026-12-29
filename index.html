@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="See a year of anyone’s public GitHub commits, one dot per commit.">
+<title>A year in commits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;900&display=swap">
+<style>
+:root{--ground:#fff;--ink:#14204a;--soft:#55608a;--rule:#dde2f0;--band:#fdeaf2;--plate:#14204a;--plate-ink:#fff;
+ --l0:#257de0;--l1:#f47230;--l2:#00b894;--l3:#f2a600;--l4:#ee7fac;--l5:#8790ad;--gw:300px;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ground:#101a3d;--ink:#f0f3ff;--soft:#aeb8dc;--rule:#2b3767;--band:#3a2350;--plate:#f0f3ff;--plate-ink:#14204a;
+ --l0:#338ced;--l1:#e76624;--l2:#00a888;--l3:#d28e05;--l4:#e24d8b;--l5:#8790ad;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 18px/1.5 Overpass,"Avenir Next","Segoe UI",sans-serif}
+.page{max-width:1080px;margin:0 auto;padding:0 32px}
+header{padding:88px 0 72px;max-width:900px}
+h1{font-weight:900;font-size:clamp(3.4rem,11vw,8.5rem);line-height:.88;letter-spacing:-.045em;margin:0 0 32px}
+header p{font-size:1.25rem;max-width:34em;margin:0;color:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:8px 24px;margin:28px 0 0;padding:0;list-style:none;font-size:1rem}
+.key li{display:flex;align-items:center;gap:8px}
+.key i{width:12px;height:12px;border-radius:50%;background:var(--ink)}.key i.m{background:none;border:2.5px solid var(--ink)}
+#line{position:relative}
+#graph{position:absolute;left:0;top:0;width:var(--gw);display:block;overflow:visible}
+#graph text{font:600 14px Overpass,"Avenir Next",sans-serif;fill:var(--ink)}
+#graph .mon{font-weight:900;font-size:17px}
+.beat{position:absolute;left:calc(var(--gw) + 56px);right:0;max-width:600px}
+.beat h2{font-weight:900;font-size:clamp(1.7rem,4vw,2.75rem);line-height:1.02;letter-spacing:-.025em;margin:0 0 14px;text-wrap:balance}
+.beat p{margin:0 0 12px;max-width:32em}
+.beat.big h2{font-size:clamp(2.6rem,8vw,5.5rem);line-height:.92;letter-spacing:-.04em}
+.msgs{list-style:none;margin:20px 0;padding:0;font-size:1.15rem}
+.msgs li{display:flex;justify-content:space-between;gap:16px;max-width:24em;padding:7px 0;border-bottom:1px solid var(--rule)}
+.msgs b{font-variant-numeric:tabular-nums}
+.chart{width:100%;height:auto;display:block;margin-top:18px;overflow:visible}
+.chart text{font:400 14px Overpass,"Avenir Next",sans-serif;fill:var(--soft)}
+.chart .v{fill:var(--ink);font-weight:600}
+.share{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;margin-top:18px}
+.share div{height:16px;border-radius:0 4px 4px 0}.share b{text-align:right;font-variant-numeric:tabular-nums}
+#pos{position:fixed;right:20px;bottom:20px;z-index:3;background:var(--plate);color:var(--plate-ink);border-radius:8px;padding:9px 16px 7px;font-weight:600;font-variant-numeric:tabular-nums;visibility:hidden}
+#pos span{font-weight:400;margin-left:14px}
+#pos.on{visibility:visible}
+#tip{position:fixed;z-index:4;max-width:min(340px,80vw);background:var(--plate);color:var(--plate-ink);border-radius:6px;padding:10px 14px 8px;font-size:.95rem;line-height:1.35;pointer-events:none;overflow-wrap:anywhere}
+#tip[hidden]{display:none}#tip span{display:block;opacity:.8}
+footer{border-top:1px solid var(--rule);margin-top:72px;padding:28px 0 100px;color:var(--soft);font-size:1rem}
+footer p{max-width:42em}
+button{font:600 1rem Overpass,"Avenir Next",sans-serif;color:var(--ink);background:none;border:2px solid var(--ink);border-radius:8px;padding:11px 16px 8px;cursor:pointer}
+:focus-visible{outline:3px solid var(--l0);outline-offset:3px}
+summary{cursor:pointer;color:var(--ink);font-weight:600;padding:8px 0}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:5px 18px 5px 0;border-bottom:1px solid var(--rule)}th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+@media(max-width:760px){:root{--gw:112px}body{font-size:16px}.page{padding:0 16px}header{padding:48px 0 48px}.beat{left:calc(var(--gw) + 18px)}#graph .name{display:none}#graph .mon{font-size:14px}.share{grid-template-columns:1fr auto}.share div{grid-column:1/-1;grid-row:auto;order:0}.share .n{order:0}}
+
+#graph text{paint-order:stroke;stroke:var(--ground);stroke-width:5px;stroke-linejoin:round}
+#title:focus{outline:none}
+[hidden]{display:none!important}
+.start{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:48px 0;max-width:none}
+.start h1{max-width:9em}
+form{font-weight:900;font-size:clamp(1.5rem,4.6vw,3.2rem);line-height:1.2;letter-spacing:-.03em;margin:0 0 28px}
+.line{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px}
+.line label{color:var(--soft)}
+input,select{font:inherit;letter-spacing:inherit;color:var(--ink);background:none;border:0;border-bottom:4px solid var(--ink);border-radius:0;padding:4px 0 0;margin:0}
+input{width:min(9.5em,100%);min-width:0}input::placeholder{color:var(--soft);opacity:.6}
+select option{color:#14204a;background:#fff;font-size:1rem}
+form button{margin-top:32px;letter-spacing:0;font-size:1.15rem;background:var(--ink);color:var(--ground)}
+#status{min-height:3.2em;font-size:1.1rem;color:var(--ink);max-width:36em}
+#bar{height:8px;border-radius:4px;background:var(--rule);max-width:560px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--l0)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.beat h2,.msgs span,.share span{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="page">
+<section class="start" id="start">
+<h1>A year in commits</h1>
+<form id="form">
+<div class="line"><label for="user">github.com/</label><input id="user" placeholder="username" required maxlength="39" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+<div class="line"><label for="year">in</label><select id="year"></select></div>
+<button>Make the wrap</button>
+</form>
+<div id="bar" hidden><i></i></div>
+<p id="status" role="status">Reads public commits straight from GitHub. No sign-in needed, and private repos are never included. Most accounts take a few seconds, very busy ones a few minutes.</p>
+</section>
+<div id="wrap" hidden>
+<header><h1 id="title" tabindex="-1"></h1><p id="intro"></p><ul class="key"><li><i></i>Commit</li><li><i class="m"></i>Merge</li></ul></header>
+<main id="line"></main>
+<footer><details><summary>Commits by month and repo</summary><div class="scroll"><table id="tbl"></table></div></details><p id="note"></p></footer>
+</div>
+</div>
+<div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
+<script src="wrap.js"></script>
+</body>
+</html>
