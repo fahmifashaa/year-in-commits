@@ -80,8 +80,8 @@ select option{color:#14204a;background:#fff;font-size:1rem}
 @media(max-width:760px){.gh{position:static}.callout{left:0;top:calc(100% + 10px);transform:none;max-width:min(400px,100%)}.callout::before{display:none}.callout::after{right:0;left:0;top:-10px;bottom:auto;width:auto;height:10px}}
 /* Touch screens can't hover, so the message sits under the row. */
 @media(hover:none){#account:has(.gh),.gh{display:contents}.callout{position:static;transform:none;visibility:visible!important;background:none;color:inherit;padding:0;flex:1 0 100%;max-width:none}.callout::before,.callout::after{display:none}}
-:root{--d0:#dde2f0;--d1:#a5cbf6;--d2:#5fa3ec;--d3:#1f6fcb;--d4:#0c3f80}
-@media(prefers-color-scheme:dark){:root{--d0:#263260;--d1:#24508f;--d2:#2f78cd;--d3:#63aaf5;--d4:#c3e0ff}}
+:root{--glare:.75;--d0:#dde2f0;--d1:#a5cbf6;--d2:#5fa3ec;--d3:#1f6fcb;--d4:#0c3f80}
+@media(prefers-color-scheme:dark){:root{--glare:.42;--d0:#263260;--d1:#24508f;--d2:#2f78cd;--d3:#63aaf5;--d4:#c3e0ff}}
 #days{margin:0 0 48px}#grid{display:block;width:100%;overflow:visible}#grid.on{cursor:pointer}
 #grid text{font:600 13px Overpass,"Avenir Next",sans-serif;fill:var(--soft)}
 .scale{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;margin-top:12px;font-size:.95rem;color:var(--soft)}
@@ -105,7 +105,7 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 .view{min-width:0;display:grid;justify-items:center}
 #stage{--r:.5625;--h:min(620px,calc(100dvh - 88px));--cw:78cqw;width:min(100%,calc(var(--h)*var(--r)));aspect-ratio:var(--r);container-type:size;display:grid;place-items:center;background:var(--l0);border-radius:8px;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage.held{cursor:grabbing}#card{width:var(--cw);position:relative;transform-style:preserve-3d;will-change:transform}
-#card canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:calc(var(--cw)*.035);backface-visibility:hidden;-webkit-backface-visibility:hidden}#card .back{transform:rotateY(180deg)}
+#card canvas,#card i{position:absolute;inset:0;width:100%;height:100%}.face{position:absolute;inset:0;overflow:hidden;border-radius:calc(var(--cw)*.035);backface-visibility:hidden;-webkit-backface-visibility:hidden}#card .back{transform:rotateY(180deg)}
 .look{grid-template-columns:1fr 1fr}.look label{height:44px;justify-content:center;padding:4px}
 @media(max-width:760px){#share{padding:20px}#share[open]{grid-template-columns:minmax(0,1fr);gap:20px}#preview{max-height:33dvh}#stage{--h:42dvh}}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
@@ -153,10 +153,10 @@ fieldset label:has(:checked){border-color:var(--ink)}fieldset label:has(:focus-v
 </div>
 </dialog>
 <div id="pos" aria-hidden="true"></div><div id="tip" hidden></div>
-<script src="config.js?v=9"></script>
-<script src="signin.js?v=9" defer></script>
-<script src="wrap.js?v=9" defer></script>
-<script src="share.js?v=9" defer></script>
-<script src="card.js?v=9" defer></script>
+<script src="config.js?v=10"></script>
+<script src="signin.js?v=10" defer></script>
+<script src="wrap.js?v=10" defer></script>
+<script src="share.js?v=10" defer></script>
+<script src="card.js?v=10" defer></script>
 </body>
 </html>

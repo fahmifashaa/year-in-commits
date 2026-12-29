@@ -35,7 +35,27 @@ let ry=0,rx=0,clock0=0,base=0,vy=0,grab=null,idle=0,loop=0,last=0;
 const ease=k=>k<.5?4*k*k*k:1-(-2*k+2)**3/2;
 // Where the card is t seconds into a lap: rest on the front, turn, rest on the back, turn.
 const lapAngle=t=>{t%=LAP;const half=t<HOLD+TURN?0:1;t-=half*(HOLD+TURN);return 180*(half+(t<HOLD?0:ease((t-HOLD)/TURN)))};
-const place3d=()=>{card.style.transform=`perspective(calc(var(--cw)*${DEPTH})) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`};
+/* The shine: a fixed light, so the glare slides across as the card turns and is gone when it lies flat.
+   at: where along the card's diagonal the glare sits, 0 to 1 (outside that, it's off the card). on: how strong it is. */
+const GLARE=[[-.26,0],[-.12,.22],[-.04,.8],[0,1],[.04,.8],[.12,.22],[.26,0]],SLANT=112;
+function light(deg,tilt=0){
+  const a=((deg+90)%180+180)%180-90,r=Math.PI/180,turned=Math.hypot(Math.sin(a*r),Math.sin(tilt*r));
+  return{at:.5+(a-(a<0?-38:38))/46+tilt/70,on:Math.min(1,turned*2.5),dim:turned*.2};
+}
+const place3d=()=>{
+  card.style.transform=`perspective(calc(var(--cw)*${DEPTH})) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+  const l=light(ry,rx);card.style.setProperty('--at',(l.at*100).toFixed(1)+'%');card.style.setProperty('--on',l.on.toFixed(3));card.style.setProperty('--dim',l.dim.toFixed(3));
+};
+const glareCss=`linear-gradient(${SLANT}deg,${GLARE.map(([p,k])=>`rgb(255 255 255/calc(var(--glare)*var(--on)*${k})) calc(var(--at) + ${p*100}%)`).join(',')}),rgb(20 32 74/var(--dim))`;
+// The same light, painted on a canvas for the GIF.
+function lit(f,deg,glare){
+  const l=light(deg),w=f.width,h=f.height,cv=document.createElement('canvas'),x=cv.getContext('2d');cv.width=w;cv.height=h;x.drawImage(f,0,0);
+  if(!l.on)return cv;
+  x.globalCompositeOperation='source-atop';x.fillStyle=`rgba(20,32,74,${l.dim})`;x.fillRect(0,0,w,h);
+  const r=SLANT*Math.PI/180,dx=Math.sin(r),dy=-Math.cos(r),long=Math.abs(w*dx)+Math.abs(h*dy),end=p=>{const s=(l.at+p-.5)*long;return[w/2+dx*s,h/2+dy*s]};
+  const g=x.createLinearGradient(...end(-.26),...end(.26));for(const[p,k]of GLARE)g.addColorStop((p+.26)/.52,`rgba(255,255,255,${glare*l.on*k})`);
+  x.fillStyle=g;x.fillRect(0,0,w,h);return cv;
+}
 function tick(now){
   loop=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000||0);last=now;
   if(grab)return;
@@ -62,7 +82,7 @@ function stopCard(){cancelAnimationFrame(loop);loop=0;grab=null;idle=0;ry=rx=vy=
 
 function deal(size){
   const{frame:[fw,fh],art}=CARD[size],faces=[paint(art),paintBack(art)],[aw,ah]=SIZES[art];
-  faces[1].className='back';card.replaceChildren(...faces);
+  card.replaceChildren(...faces.map((f,i)=>{const side=document.createElement('div'),shine=document.createElement('i');side.className=i?'face back':'face';shine.style.background=glareCss;side.append(f,shine);return side}));
   stage.style.setProperty('--r',fw/fh);card.style.aspectRatio=aw+'/'+ah;
   if(!loop){stopCard();clock0=last=performance.now();loop=requestAnimationFrame(tick)}
   return faces;
@@ -88,13 +108,14 @@ function shrink(cv,to){let c=cv;while(c.width>to*2){const n=document.createEleme
 async function makeGif(size,faces,current,progress){
   const[fw,fh]=CARD[size].frame,cv=document.createElement('canvas'),x=cv.getContext('2d',{willReadFrequently:true});cv.width=fw;cv.height=fh;
   const css=getComputedStyle(document.documentElement),v=k=>css.getPropertyValue('--'+k).trim(),bg=v('l0'),small=faces.map(f=>shrink(f,fw*FILL));
-  const shot=deg=>{drawTurned(x,fw,fh,small,deg,bg);return x.getImageData(0,0,fw,fh).data.buffer};
+  const glare=+v('glare'),shot=deg=>{drawTurned(x,fw,fh,small.map((f,i)=>i==(Math.cos(deg*Math.PI/180)>0?0:1)?lit(f,deg,glare):f),deg,bg);return x.getImageData(0,0,fw,fh).data.buffer};
   const step=.07,n=Math.round(TURN/step),plan=[];
   for(const side of [0,180]){plan.push([side,HOLD*100]);for(let i=1;i<n;i++)plan.push([side+180*ease(i/n),step*100])}
-  const worker=new Worker('gif.js?v=9');
+  const worker=new Worker('gif.js?v=10');
   const tell=(m,move)=>new Promise((ok,no)=>{worker.onmessage=e=>ok(e.data);worker.onerror=()=>no(new Error('gif'));worker.postMessage(m,move)});
   try{
-    const samples=[0,180,50,230].map(shot);
+    // GIFs hold 256 colours, so look at every angle: each one shades the card a little differently.
+    const strip=deg=>{shot(deg);return x.getImageData(0,fh/2-50,fw,100).data.buffer},samples=[...[0,180].map(shot),...plan.map(p=>strip(p[0]))];
     await tell({start:{w:fw,h:fh,samples,keys:['l0','ground','ink','soft','d0','d1','d2','d3','d4','l1','l2','l3','l4','l5'].map(k=>rgb(v(k)))}},samples);
     for(let i=0;i<plan.length;i++){
       const b=shot(plan[i][0]);await tell({frame:b,delay:Math.round(plan[i][1])},[b]);
